@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { createJob, deleteJob, fetchJobs, updateJob } from './api/jobs.js';
 import { EMPTY_COUNTS } from './constants/statuses.js';
 import SummaryCards from './components/SummaryCards.jsx';
+import PipelineInsights from './components/PipelineInsights.jsx';
 import JobFilters from './components/JobFilters.jsx';
 import JobTable from './components/JobTable.jsx';
+import JobBoard from './components/JobBoard.jsx';
+import JobDrawer from './components/JobDrawer.jsx';
 import JobModal from './components/JobModal.jsx';
 import DeleteModal from './components/DeleteModal.jsx';
 import { IconAlert, IconBriefcase, IconClose, IconPlus } from './components/Icons.jsx';
@@ -16,12 +19,15 @@ export default function App() {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortValue, setSortValue] = useState('appliedDate:desc');
+  const [viewMode, setViewMode] = useState('table');
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const [loadedKey, setLoadedKey] = useState('');
+  const [loadedFilterKey, setLoadedFilterKey] = useState('');
   const [fetchError, setFetchError] = useState('');
   const [actionError, setActionError] = useState('');
   const [toast, setToast] = useState('');
+
+  const [selectedJob, setSelectedJob] = useState(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingJob, setEditingJob] = useState(null);
@@ -33,8 +39,10 @@ export default function App() {
 
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
-  const queryKey = `${statusFilter}|${debouncedQuery}|${sortValue}|${refreshTick}`;
-  const isLoading = loadedKey !== queryKey;
+  // Only show full loading skeleton on initial load or filter/search/sort changes,
+  // not during silent refreshes triggered by quick status updates or edits.
+  const filterKey = `${statusFilter}|${debouncedQuery}|${sortValue}`;
+  const isLoading = loadedFilterKey !== filterKey;
 
   // Debounce search input before sending query to backend
   useEffect(() => {
@@ -64,19 +72,26 @@ export default function App() {
       signal: controller.signal,
     })
       .then((data) => {
-        setJobs(Array.isArray(data?.jobs) ? data.jobs : []);
+        const nextJobs = Array.isArray(data?.jobs) ? data.jobs : [];
+        setJobs(nextJobs);
         setCounts(data?.counts ? { ...EMPTY_COUNTS, ...data.counts } : EMPTY_COUNTS);
         setFetchError('');
-        setLoadedKey(queryKey);
+        setLoadedFilterKey(filterKey);
+
+        // Keep open detail drawer in sync with latest server data
+        setSelectedJob((current) => {
+          if (!current) return null;
+          return nextJobs.find((item) => item._id === current._id) || current;
+        });
       })
       .catch((error) => {
         if (error.name === 'AbortError') return;
         setFetchError(error.message || 'Failed to load job applications.');
-        setLoadedKey(queryKey);
+        setLoadedFilterKey(filterKey);
       });
 
     return () => controller.abort();
-  }, [statusFilter, debouncedQuery, sortValue, refreshTick, queryKey]);
+  }, [statusFilter, debouncedQuery, sortValue, refreshTick, filterKey]);
 
   const handleOpenCreate = () => {
     setEditingJob(null);
@@ -100,7 +115,10 @@ export default function App() {
     setIsSaving(true);
     try {
       if (editingJob) {
-        await updateJob(editingJob._id, payload);
+        const updated = await updateJob(editingJob._id, payload);
+        if (selectedJob && selectedJob._id === editingJob._id && updated) {
+          setSelectedJob(updated);
+        }
         setToast(`Updated ${payload.company} — ${payload.jobTitle}`);
       } else {
         await createJob(payload);
@@ -118,10 +136,32 @@ export default function App() {
   const handleQuickStatusChange = async (job, nextStatus) => {
     if (job.status === nextStatus) return;
 
+    const previousStatus = job.status;
     setUpdatingStatusId(job._id);
     setActionError('');
     try {
-      await updateJob(job._id, { status: nextStatus });
+      const updated = await updateJob(job._id, { status: nextStatus });
+
+      // Move card / update row and summary counts immediately
+      setJobs((prev) => {
+        const nextList = prev.map((item) =>
+          item._id === job._id ? updated || { ...item, status: nextStatus } : item
+        );
+        return statusFilter !== 'All' && statusFilter !== nextStatus
+          ? nextList.filter((item) => item._id !== job._id)
+          : nextList;
+      });
+      setCounts((prev) => ({
+        ...prev,
+        [previousStatus]: Math.max(0, (prev[previousStatus] ?? 0) - 1),
+        [nextStatus]: (prev[nextStatus] ?? 0) + 1,
+      }));
+      setSelectedJob((current) =>
+        current && current._id === job._id
+          ? updated || { ...current, status: nextStatus }
+          : current
+      );
+
       setToast(`${job.company} moved to ${nextStatus}`);
       setRefreshTick((prev) => prev + 1);
     } catch (error) {
@@ -149,6 +189,9 @@ export default function App() {
 
     try {
       await deleteJob(deletingJob._id);
+      if (selectedJob && selectedJob._id === deletingJob._id) {
+        setSelectedJob(null);
+      }
       setToast(`Deleted ${deletingJob.company} — ${deletingJob.jobTitle}`);
       setDeletingJob(null);
       setRefreshTick((prev) => prev + 1);
@@ -158,6 +201,10 @@ export default function App() {
       setIsDeleting(false);
     }
   };
+
+  const handleCloseDrawer = useCallback(() => {
+    setSelectedJob(null);
+  }, []);
 
   const handleClearFilters = () => {
     setSearchInput('');
@@ -210,6 +257,8 @@ export default function App() {
           onSelectStatus={setStatusFilter}
         />
 
+        <PipelineInsights counts={counts} />
+
         {actionError && (
           <div className="alert alert-error banner" role="alert">
             <IconAlert className="icon-sm" />
@@ -225,7 +274,7 @@ export default function App() {
           </div>
         )}
 
-        <section className="workspace-card" aria-label="Job applications list">
+        <section className="workspace-card" aria-label="Job applications workspace">
           <JobFilters
             searchInput={searchInput}
             onSearchChange={setSearchInput}
@@ -233,6 +282,8 @@ export default function App() {
             onStatusChange={setStatusFilter}
             sortValue={sortValue}
             onSortChange={setSortValue}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
             counts={counts}
           />
 
@@ -251,14 +302,30 @@ export default function App() {
                 Try again
               </button>
             </div>
+          ) : viewMode === 'board' ? (
+            <JobBoard
+              jobs={jobs}
+              loading={isLoading}
+              hasActiveFilters={hasActiveFilters}
+              selectedJobId={selectedJob?._id}
+              updatingStatusId={updatingStatusId}
+              onClearFilters={handleClearFilters}
+              onAddNew={handleOpenCreate}
+              onSelect={setSelectedJob}
+              onEdit={handleOpenEdit}
+              onDelete={handleOpenDelete}
+              onQuickStatusChange={handleQuickStatusChange}
+            />
           ) : (
             <JobTable
               jobs={jobs}
               loading={isLoading}
               hasActiveFilters={hasActiveFilters}
+              selectedJobId={selectedJob?._id}
               updatingStatusId={updatingStatusId}
               onClearFilters={handleClearFilters}
               onAddNew={handleOpenCreate}
+              onSelect={setSelectedJob}
               onEdit={handleOpenEdit}
               onDelete={handleOpenDelete}
               onQuickStatusChange={handleQuickStatusChange}
@@ -266,6 +333,16 @@ export default function App() {
           )}
         </section>
       </main>
+
+      {selectedJob && (
+        <JobDrawer
+          job={selectedJob}
+          isBlockedByModal={isModalOpen || Boolean(deletingJob)}
+          onClose={handleCloseDrawer}
+          onEdit={handleOpenEdit}
+          onDelete={handleOpenDelete}
+        />
+      )}
 
       {isModalOpen && (
         <JobModal

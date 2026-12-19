@@ -1,5 +1,5 @@
 import { JOB_STATUSES, SORT_OPTIONS } from '../constants/statuses.js';
-import { IconClose, IconSearch } from './Icons.jsx';
+import { IconBoard, IconClose, IconSearch, IconTable } from './Icons.jsx';
 
 export default function JobFilters({
   searchInput,
@@ -8,6 +8,8 @@ export default function JobFilters({
   onStatusChange,
   sortValue,
   onSortChange,
+  viewMode,
+  onViewModeChange,
   counts,
 }) {
   const tabs = ['All', ...JOB_STATUSES];
@@ -37,21 +39,44 @@ export default function JobFilters({
           )}
         </div>
 
-        <label className="sort-control">
-          <span className="sort-label">Sort</span>
-          <select
-            className="select-control"
-            value={sortValue}
-            onChange={(e) => onSortChange(e.target.value)}
-            aria-label="Sort applications"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="filters-controls">
+          <label className="sort-control">
+            <span className="sort-label">Sort</span>
+            <select
+              className="select-control"
+              value={sortValue}
+              onChange={(e) => onSortChange(e.target.value)}
+              aria-label="Sort applications"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="view-toggle" role="group" aria-label="Switch view mode">
+            <button
+              type="button"
+              className={`view-toggle-btn ${viewMode === 'table' ? 'is-active' : ''}`}
+              onClick={() => onViewModeChange('table')}
+              aria-pressed={viewMode === 'table'}
+            >
+              <IconTable className="icon-xs" />
+              <span>Table</span>
+            </button>
+            <button
+              type="button"
+              className={`view-toggle-btn ${viewMode === 'board' ? 'is-active' : ''}`}
+              onClick={() => onViewModeChange('board')}
+              aria-pressed={viewMode === 'board'}
+            >
+              <IconBoard className="icon-xs" />
+              <span>Board</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="status-tabs" role="tablist" aria-label="Filter by application status">
