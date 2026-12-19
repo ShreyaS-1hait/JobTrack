@@ -1,0 +1,265 @@
+import { JOB_STATUSES } from '../constants/statuses.js';
+import StatusBadge from './StatusBadge.jsx';
+import {
+  IconBriefcase,
+  IconCalendar,
+  IconEdit,
+  IconExternalLink,
+  IconMapPin,
+  IconPlus,
+  IconTrash,
+} from './Icons.jsx';
+
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+function formatDate(dateValue) {
+  if (!dateValue) return '—';
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return dateFormatter.format(parsed);
+}
+
+function getSafeHttpUrl(url) {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function JobTable({
+  jobs,
+  loading,
+  hasActiveFilters,
+  updatingStatusId,
+  onClearFilters,
+  onAddNew,
+  onEdit,
+  onDelete,
+  onQuickStatusChange,
+}) {
+  if (loading) {
+    return (
+      <div className="state-card" aria-live="polite" aria-busy="true">
+        <div className="skeleton-list">
+          {[1, 2, 3, 4].map((row) => (
+            <div key={row} className="skeleton-row">
+              <div className="skeleton-block w-30" />
+              <div className="skeleton-block w-25" />
+              <div className="skeleton-block w-15" />
+              <div className="skeleton-block w-20" />
+            </div>
+          ))}
+        </div>
+        <p className="sr-only">Loading job applications…</p>
+      </div>
+    );
+  }
+
+  if (jobs.length === 0) {
+    return (
+      <div className="state-card empty-state">
+        <div className="empty-icon">
+          <IconBriefcase />
+        </div>
+        <h3>{hasActiveFilters ? 'No matching applications' : 'No job applications yet'}</h3>
+        <p>
+          {hasActiveFilters
+            ? 'Try adjusting your search query or clearing the status filter.'
+            : 'Start tracking your job search by adding your first application.'}
+        </p>
+        <div className="empty-actions">
+          {hasActiveFilters ? (
+            <button type="button" className="btn btn-secondary" onClick={onClearFilters}>
+              Clear filters
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={onAddNew}>
+              <IconPlus className="icon-sm" />
+              Add Application
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="jobs-container">
+      {/* Desktop table view */}
+      <div className="table-wrapper">
+        <table className="jobs-table">
+          <thead>
+            <tr>
+              <th>Company &amp; Role</th>
+              <th>Location</th>
+              <th>Applied Date</th>
+              <th>Status</th>
+              <th>Quick Update</th>
+              <th className="th-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {jobs.map((job) => {
+              const safeUrl = getSafeHttpUrl(job.jobUrl);
+              const isUpdating = updatingStatusId === job._id;
+
+              return (
+                <tr key={job._id}>
+                  <td className="cell-primary">
+                    <div className="company-name">
+                      <span>{job.company}</span>
+                      {safeUrl && (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-link-icon"
+                          title={`Open ${job.company} job posting`}
+                          aria-label={`Open job posting for ${job.jobTitle} at ${job.company}`}
+                        >
+                          <IconExternalLink className="icon-xs" />
+                        </a>
+                      )}
+                    </div>
+                    <div className="job-title">{job.jobTitle}</div>
+                  </td>
+                  <td className="cell-muted">{job.location || '—'}</td>
+                  <td className="cell-muted cell-nowrap">{formatDate(job.appliedDate)}</td>
+                  <td>
+                    <StatusBadge status={job.status} />
+                  </td>
+                  <td>
+                    <select
+                      className="inline-status-select"
+                      value={job.status}
+                      disabled={isUpdating}
+                      aria-label={`Update status for ${job.jobTitle} at ${job.company}`}
+                      onChange={(e) => onQuickStatusChange(job, e.target.value)}
+                    >
+                      {JOB_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="cell-actions">
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => onEdit(job)}
+                        title="Edit application"
+                        aria-label={`Edit ${job.jobTitle} at ${job.company}`}
+                      >
+                        <IconEdit className="icon-sm" />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn icon-btn-danger"
+                        onClick={() => onDelete(job)}
+                        title="Delete application"
+                        aria-label={`Delete ${job.jobTitle} at ${job.company}`}
+                      >
+                        <IconTrash className="icon-sm" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile card view */}
+      <div className="mobile-cards">
+        {jobs.map((job) => {
+          const safeUrl = getSafeHttpUrl(job.jobUrl);
+          const isUpdating = updatingStatusId === job._id;
+
+          return (
+            <article key={job._id} className="job-card">
+              <div className="job-card-header">
+                <div className="job-card-title-group">
+                  <div className="company-name">
+                    <span>{job.company}</span>
+                    {safeUrl && (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-link-icon"
+                        aria-label={`Open job posting for ${job.jobTitle} at ${job.company}`}
+                      >
+                        <IconExternalLink className="icon-xs" />
+                      </a>
+                    )}
+                  </div>
+                  <div className="job-title">{job.jobTitle}</div>
+                </div>
+                <StatusBadge status={job.status} />
+              </div>
+
+              <div className="job-card-meta">
+                {job.location && (
+                  <span className="meta-item">
+                    <IconMapPin className="icon-xs" />
+                    {job.location}
+                  </span>
+                )}
+                <span className="meta-item">
+                  <IconCalendar className="icon-xs" />
+                  {formatDate(job.appliedDate)}
+                </span>
+              </div>
+
+              <div className="job-card-footer">
+                <select
+                  className="inline-status-select"
+                  value={job.status}
+                  disabled={isUpdating}
+                  aria-label={`Update status for ${job.jobTitle} at ${job.company}`}
+                  onChange={(e) => onQuickStatusChange(job, e.target.value)}
+                >
+                  {JOB_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => onEdit(job)}
+                    aria-label={`Edit ${job.jobTitle} at ${job.company}`}
+                  >
+                    <IconEdit className="icon-sm" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-danger"
+                    onClick={() => onDelete(job)}
+                    aria-label={`Delete ${job.jobTitle} at ${job.company}`}
+                  >
+                    <IconTrash className="icon-sm" />
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
