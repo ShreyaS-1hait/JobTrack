@@ -3,7 +3,10 @@
   "name": "JobTrack Quick Add",
   "version": "1.0",
   "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["http://localhost:5001/*"],
+  "host_permissions": [
+    "https://jobtrack-c9iq.onrender.com/*",
+    "http://localhost:5001/*"
+  ],
   "action": {
     "default_popup": "popup.html"
   }

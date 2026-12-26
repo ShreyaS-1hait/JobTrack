@@ -1,4 +1,5 @@
-const API_BASE = 'http://localhost:5001/api';
+const API_BASE_URL = 'https://jobtrack-c9iq.onrender.com';
+const API_BASE = `${API_BASE_URL}/api`;
 const API_JOBS_ENDPOINT = `${API_BASE}/jobs`;
 const API_LOGIN_ENDPOINT = `${API_BASE}/auth/login`;
 const API_REGISTER_ENDPOINT = `${API_BASE}/auth/register`;
@@ -1053,7 +1054,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       setBanner(
         authStatusEl,
         'error',
-        'Could not reach JobTrack server at http://localhost:5001. Is the backend running?'
+        `Could not reach JobTrack server at ${API_BASE_URL}. Please try again in a moment.`
       );
     } finally {
       authSubmitBtn.disabled = false;
@@ -1144,7 +1145,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       setBanner(
         statusEl,
         'error',
-        'Could not reach JobTrack server at http://localhost:5001. Is the backend running?'
+        `Could not reach JobTrack server at ${API_BASE_URL}. Please try again in a moment.`
       );
     } finally {
       saveBtn.disabled = false;
@@ -1195,14 +1196,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       setBanner(
         statusEl,
         'error',
-        'Could not reach JobTrack server at http://localhost:5001. Is the backend running?'
+        `Could not reach JobTrack server at ${API_BASE_URL}. Please try again in a moment.`
       );
     } else {
       showSection('auth');
       setBanner(
         authStatusEl,
         'error',
-        'Could not reach JobTrack server at http://localhost:5001. Is the backend running?'
+        `Could not reach JobTrack server at ${API_BASE_URL}. Please try again in a moment.`
       );
     }
   }
