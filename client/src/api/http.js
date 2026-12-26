@@ -1,7 +1,13 @@
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api').replace(
-  /\/+$/,
-  ''
-);
+const RAW_API_BASE = (
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL ||
+  'http://localhost:5001'
+)
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
+
+const API_BASE_URL = `${RAW_API_BASE}/api`;
 
 export const TOKEN_STORAGE_KEY = 'jobtrack_token';
 export const USER_STORAGE_KEY = 'jobtrack_user';

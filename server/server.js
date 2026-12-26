@@ -10,16 +10,22 @@ import errorHandler from './middleware/errorHandler.js';
 dotenv.config();
 
 const app = express();
-const ALLOWED_ORIGIN = process.env.CLIENT_URL || 'http://localhost:5173';
+
+const envOrigins = [process.env.CLIENT_ORIGIN, process.env.CLIENT_URL]
+  .filter(Boolean)
+  .flatMap((value) => value.split(','))
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const ALLOWED_ORIGINS = new Set(['http://localhost:5173', ...envOrigins]);
 
 // Middleware
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow non-browser requests (no Origin header), configured client, and Chrome extensions
+      // Allow non-browser requests (no Origin header), configured origins, localhost dev, and Chrome extensions
       if (
         !origin ||
-        origin === ALLOWED_ORIGIN ||
+        ALLOWED_ORIGINS.has(origin) ||
         origin.startsWith('chrome-extension://')
       ) {
         return callback(null, true);
