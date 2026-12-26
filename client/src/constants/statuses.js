@@ -6,6 +6,16 @@ export const JOB_STATUSES = [
   'Rejected',
 ];
 
+export const JOB_PLATFORMS = [
+  'LinkedIn',
+  'Naukri',
+  'Internshala',
+  'Wellfound',
+  'Company Site',
+  'Referral',
+  'Other',
+];
+
 export const EMPTY_COUNTS = {
   total: 0,
   Applied: 0,

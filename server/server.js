@@ -14,7 +14,17 @@ const ALLOWED_ORIGIN = process.env.CLIENT_URL || 'http://localhost:5173';
 // Middleware
 app.use(
   cors({
-    origin: ALLOWED_ORIGIN,
+    origin: (origin, callback) => {
+      // Allow non-browser requests (no Origin header), configured client, and Chrome extensions
+      if (
+        !origin ||
+        origin === ALLOWED_ORIGIN ||
+        origin.startsWith('chrome-extension://')
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type'],
   })

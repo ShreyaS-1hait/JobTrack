@@ -154,6 +154,7 @@ export default function JobBoard({
 
                         <div className="kanban-card-meta">
                           <StatusBadge status={job.status} />
+                          <span className="platform-badge">{job.platform || 'Other'}</span>
                           <span className="meta-item">
                             <IconCalendar className="icon-xs" />
                             {formatDate(job.appliedDate)}

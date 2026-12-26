@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { JOB_STATUSES } from '../constants/statuses.js';
+import { JOB_PLATFORMS, JOB_STATUSES } from '../constants/statuses.js';
 import { IconAlert, IconClose } from './Icons.jsx';
 
 function toDateInputValue(value) {
@@ -43,6 +43,7 @@ export default function JobModal({ job, isSaving, onClose, onSubmit }) {
     jobTitle: job?.jobTitle || '',
     location: job?.location || '',
     status: job?.status || 'Applied',
+    platform: job?.platform || 'Other',
     appliedDate: toDateInputValue(job?.appliedDate),
     jobUrl: job?.jobUrl || '',
     description: job?.description || '',
@@ -90,6 +91,7 @@ export default function JobModal({ job, isSaving, onClose, onSubmit }) {
       jobTitle: values.jobTitle.trim(),
       location: values.location.trim(),
       status: values.status,
+      platform: values.platform || 'Other',
       appliedDate: values.appliedDate || undefined,
       jobUrl: values.jobUrl.trim(),
       description: values.description.trim(),
@@ -211,6 +213,29 @@ export default function JobModal({ job, isSaving, onClose, onSubmit }) {
             </div>
 
             <div className="form-field">
+              <label htmlFor="platform">Platform</label>
+              <select
+                id="platform"
+                name="platform"
+                value={values.platform}
+                onChange={handleChange}
+                className={fieldErrors.platform ? 'has-error' : ''}
+                disabled={isSaving}
+              >
+                {JOB_PLATFORMS.map((platform) => (
+                  <option key={platform} value={platform}>
+                    {platform}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.platform && (
+                <span className="field-error" role="alert">
+                  {fieldErrors.platform}
+                </span>
+              )}
+            </div>
+
+            <div className="form-field">
               <label htmlFor="status">Status</label>
               <select
                 id="status"
@@ -251,7 +276,7 @@ export default function JobModal({ job, isSaving, onClose, onSubmit }) {
               )}
             </div>
 
-            <div className="form-field">
+            <div className="form-field form-field-full">
               <label htmlFor="jobUrl">Job URL</label>
               <input
                 id="jobUrl"

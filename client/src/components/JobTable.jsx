@@ -125,7 +125,10 @@ export default function JobTable({
                         </a>
                       )}
                     </div>
-                    <div className="job-title">{job.jobTitle}</div>
+                    <div className="job-title-row">
+                      <span className="job-title">{job.jobTitle}</span>
+                      <span className="platform-badge">{job.platform || 'Other'}</span>
+                    </div>
                   </td>
                   <td className="cell-muted">{job.location || '—'}</td>
                   <td className="cell-muted cell-nowrap">{formatDate(job.appliedDate)}</td>
@@ -216,6 +219,7 @@ export default function JobTable({
               </div>
 
               <div className="job-card-meta">
+                <span className="platform-badge">{job.platform || 'Other'}</span>
                 {job.location && (
                   <span className="meta-item">
                     <IconMapPin className="icon-xs" />

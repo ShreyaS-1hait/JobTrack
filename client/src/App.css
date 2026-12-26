@@ -631,6 +631,33 @@
   color: #b91c1c;
 }
 
+/* Subtle Platform Badge */
+.job-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.job-title-row .job-title {
+  margin-top: 0;
+}
+
+.platform-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
 /* Table */
 .table-wrapper {
   overflow-x: auto;
@@ -1059,6 +1086,10 @@
 
 .drawer-status-row {
   margin-top: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .drawer-body {

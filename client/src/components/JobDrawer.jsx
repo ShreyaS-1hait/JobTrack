@@ -49,6 +49,7 @@ export default function JobDrawer({
             </h2>
             <div className="drawer-status-row">
               <StatusBadge status={job.status} />
+              <span className="platform-badge">{job.platform || 'Other'}</span>
             </div>
           </div>
 

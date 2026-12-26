@@ -8,6 +8,16 @@ export const JOB_STATUSES = [
   'Rejected',
 ];
 
+export const JOB_PLATFORMS = [
+  'LinkedIn',
+  'Naukri',
+  'Internshala',
+  'Wellfound',
+  'Company Site',
+  'Referral',
+  'Other',
+];
+
 const jobSchema = new mongoose.Schema(
   {
     company: {
@@ -32,6 +42,15 @@ const jobSchema = new mongoose.Schema(
         message: '{VALUE} is not a valid job status',
       },
       default: 'Applied',
+      trim: true,
+    },
+    platform: {
+      type: String,
+      enum: {
+        values: JOB_PLATFORMS,
+        message: '{VALUE} is not a valid platform',
+      },
+      default: 'Other',
       trim: true,
     },
     appliedDate: {

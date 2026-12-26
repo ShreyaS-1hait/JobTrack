@@ -1,4 +1,4 @@
-import { JOB_STATUSES, SORT_OPTIONS } from '../constants/statuses.js';
+import { JOB_PLATFORMS, JOB_STATUSES, SORT_OPTIONS } from '../constants/statuses.js';
 import { IconBoard, IconClose, IconSearch, IconTable } from './Icons.jsx';
 
 export default function JobFilters({
@@ -6,6 +6,8 @@ export default function JobFilters({
   onSearchChange,
   statusFilter,
   onStatusChange,
+  platformFilter,
+  onPlatformChange,
   sortValue,
   onSortChange,
   viewMode,
@@ -40,6 +42,23 @@ export default function JobFilters({
         </div>
 
         <div className="filters-controls">
+          <label className="sort-control platform-filter">
+            <span className="sr-only">Filter by platform</span>
+            <select
+              className="select-control"
+              value={platformFilter}
+              onChange={(e) => onPlatformChange(e.target.value)}
+              aria-label="Filter applications by platform"
+            >
+              <option value="All">All Platforms</option>
+              {JOB_PLATFORMS.map((platform) => (
+                <option key={platform} value={platform}>
+                  {platform}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label className="sort-control">
             <span className="sort-label">Sort</span>
             <select

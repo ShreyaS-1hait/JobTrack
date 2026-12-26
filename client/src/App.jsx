@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createJob, deleteJob, fetchJobs, updateJob } from './api/jobs.js';
 import { EMPTY_COUNTS } from './constants/statuses.js';
 import SummaryCards from './components/SummaryCards.jsx';
@@ -16,6 +16,7 @@ export default function App() {
   const [jobs, setJobs] = useState([]);
   const [counts, setCounts] = useState(EMPTY_COUNTS);
   const [statusFilter, setStatusFilter] = useState('All');
+  const [platformFilter, setPlatformFilter] = useState('All');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortValue, setSortValue] = useState('appliedDate:desc');
@@ -210,10 +211,17 @@ export default function App() {
     setSearchInput('');
     setDebouncedQuery('');
     setStatusFilter('All');
+    setPlatformFilter('All');
     setSortValue('appliedDate:desc');
   };
 
-  const hasActiveFilters = statusFilter !== 'All' || debouncedQuery !== '';
+  const visibleJobs = useMemo(() => {
+    if (platformFilter === 'All') return jobs;
+    return jobs.filter((job) => (job.platform || 'Other') === platformFilter);
+  }, [jobs, platformFilter]);
+
+  const hasActiveFilters =
+    statusFilter !== 'All' || platformFilter !== 'All' || debouncedQuery !== '';
 
   return (
     <div className="app-shell">
@@ -280,6 +288,8 @@ export default function App() {
             onSearchChange={setSearchInput}
             statusFilter={statusFilter}
             onStatusChange={setStatusFilter}
+            platformFilter={platformFilter}
+            onPlatformChange={setPlatformFilter}
             sortValue={sortValue}
             onSortChange={setSortValue}
             viewMode={viewMode}
@@ -304,7 +314,7 @@ export default function App() {
             </div>
           ) : viewMode === 'board' ? (
             <JobBoard
-              jobs={jobs}
+              jobs={visibleJobs}
               loading={isLoading}
               hasActiveFilters={hasActiveFilters}
               selectedJobId={selectedJob?._id}
@@ -318,7 +328,7 @@ export default function App() {
             />
           ) : (
             <JobTable
-              jobs={jobs}
+              jobs={visibleJobs}
               loading={isLoading}
               hasActiveFilters={hasActiveFilters}
               selectedJobId={selectedJob?._id}

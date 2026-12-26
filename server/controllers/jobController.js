@@ -5,6 +5,7 @@ const ALLOWED_FIELDS = [
   'jobTitle',
   'location',
   'status',
+  'platform',
   'appliedDate',
   'jobUrl',
   'description',
@@ -21,8 +22,11 @@ const pickAllowedFields = (body = {}) => {
   for (const field of ALLOWED_FIELDS) {
     if (body[field] === undefined) continue;
 
-    // Omit empty appliedDate so create uses schema default and update preserves existing value
-    if (field === 'appliedDate' && (body[field] === '' || body[field] === null)) {
+    // Omit empty appliedDate / platform so create uses schema defaults and update preserves existing values
+    if (
+      (field === 'appliedDate' || field === 'platform') &&
+      (body[field] === '' || body[field] === null)
+    ) {
       continue;
     }
 
