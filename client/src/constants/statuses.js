@@ -8,9 +8,17 @@ export const JOB_STATUSES = [
 
 export const JOB_PLATFORMS = [
   'LinkedIn',
+  'Indeed',
+  'Glassdoor',
+  'Wellfound',
+  'HiringCafe',
+  'Himalayas',
+  'Y Combinator Jobs',
+  'We Work Remotely',
+  'Welcome to the Jungle',
+  'ZipRecruiter',
   'Naukri',
   'Internshala',
-  'Wellfound',
   'Company Site',
   'Referral',
   'Other',

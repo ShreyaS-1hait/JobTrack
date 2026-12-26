@@ -6,26 +6,81 @@ const API_ME_ENDPOINT = `${API_BASE}/auth/me`;
 
 const TRACKING_PARAMS = new Set([
   'src',
+  'source',
+  'ref',
   'refid',
+  'referrer',
+  'trk',
   'trackingid',
   'ebp',
   'fbclid',
   'gclid',
   'alternatechannel',
+  'gh_jid',
+  'tk',
+  'advn',
+  'from',
+  'fromage',
+  'xpse',
+  'vjs',
+]);
+const PRESERVED_PARAMS = new Set([
+  'jk',
+  'vjk',
+  'currentjobid',
+  'jl',
+  'joblistingid',
 ]);
 const GENERIC_TITLES = new Set([
   'jobs',
   'job search',
   'linkedin',
+  'indeed',
+  'glassdoor',
+  'wellfound',
+  'angellist',
+  'hiringcafe',
+  'hiring.cafe',
+  'himalayas',
+  'y combinator',
+  'y combinator jobs',
+  'work at a startup',
+  'we work remotely',
+  'welcome to the jungle',
+  'ziprecruiter',
   'naukri',
   'naukri.com',
   'internshala',
-  'wellfound',
-  'angellist',
   'home',
   'feed',
   'careers',
 ]);
+const PORTAL_NAMES = new Set([
+  'linkedin',
+  'indeed',
+  'glassdoor',
+  'wellfound',
+  'angellist',
+  'hiringcafe',
+  'hiring.cafe',
+  'himalayas',
+  'y combinator',
+  'y combinator jobs',
+  'work at a startup',
+  'we work remotely',
+  'welcome to the jungle',
+  'ziprecruiter',
+  'naukri',
+  'naukri.com',
+  'internshala',
+]);
+
+const INDEED_HOST_RE =
+  /^(?:[a-z0-9-]+\.)*indeed\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,3})$/;
+const GLASSDOOR_HOST_RE =
+  /^(?:[a-z0-9-]+\.)*glassdoor\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,3})$/;
+const SITE_SUFFIX_RE =
+  /\s*[\|\-–]\s*(LinkedIn|Indeed(?:\.[a-z.]+)?|Glassdoor(?:\.[a-z.]+)?|Wellfound|AngelList|HiringCafe|hiring\.cafe|Himalayas|Y Combinator(?: Jobs)?|Work at a Startup|We Work Remotely|Welcome to the Jungle|ZipRecruiter|Naukri(?:\.com)?|Internshala)\s*$/i;
 
 function setBanner(el, type, message) {
   el.className = `status-banner is-visible is-${type}`;
@@ -120,15 +175,12 @@ function extractApiError(data, status, fallback) {
 function detectPlatform(url) {
   if (!url) return 'Other';
   try {
-    const host = new URL(url).hostname.toLowerCase();
-    if (host === 'linkedin.com' || host.endsWith('.linkedin.com')) {
-      return 'LinkedIn';
-    }
-    if (host === 'naukri.com' || host.endsWith('.naukri.com')) {
-      return 'Naukri';
-    }
-    if (host === 'internshala.com' || host.endsWith('.internshala.com')) {
-      return 'Internshala';
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+
+    if (host === 'hiring.cafe' || host.endsWith('.hiring.cafe')) {
+      return 'HiringCafe';
     }
     if (
       host === 'wellfound.com' ||
@@ -137,6 +189,44 @@ function detectPlatform(url) {
       host.endsWith('.angel.co')
     ) {
       return 'Wellfound';
+    }
+    if (host === 'himalayas.app' || host.endsWith('.himalayas.app')) {
+      return 'Himalayas';
+    }
+    if (
+      host === 'workatastartup.com' ||
+      host.endsWith('.workatastartup.com') ||
+      ((host === 'ycombinator.com' || host.endsWith('.ycombinator.com')) &&
+        (/^\/jobs(\/|$)/.test(path) || /^\/companies\/[^/]+\/jobs(\/|$)/.test(path)))
+    ) {
+      return 'Y Combinator Jobs';
+    }
+    if (host === 'weworkremotely.com' || host.endsWith('.weworkremotely.com')) {
+      return 'We Work Remotely';
+    }
+    if (
+      host === 'welcometothejungle.com' ||
+      host.endsWith('.welcometothejungle.com')
+    ) {
+      return 'Welcome to the Jungle';
+    }
+    if (host === 'ziprecruiter.com' || host.endsWith('.ziprecruiter.com')) {
+      return 'ZipRecruiter';
+    }
+    if (INDEED_HOST_RE.test(host)) {
+      return 'Indeed';
+    }
+    if (host === 'linkedin.com' || host.endsWith('.linkedin.com')) {
+      return 'LinkedIn';
+    }
+    if (GLASSDOOR_HOST_RE.test(host)) {
+      return 'Glassdoor';
+    }
+    if (host === 'naukri.com' || host.endsWith('.naukri.com')) {
+      return 'Naukri';
+    }
+    if (host === 'internshala.com' || host.endsWith('.internshala.com')) {
+      return 'Internshala';
     }
     return 'Other';
   } catch {
@@ -167,6 +257,7 @@ function cleanJobUrl(rawUrl) {
 
     for (const key of [...parsed.searchParams.keys()]) {
       const lowerKey = key.toLowerCase();
+      if (PRESERVED_PARAMS.has(lowerKey)) continue;
       if (lowerKey.startsWith('utm_') || TRACKING_PARAMS.has(lowerKey)) {
         parsed.searchParams.delete(key);
       }
@@ -179,18 +270,63 @@ function cleanJobUrl(rawUrl) {
 }
 
 function cleanGenericTitle(rawTitle) {
-  const cleaned = normalizeText(rawTitle)
-    .replace(
-      /\s*[\|\-–]\s*(LinkedIn|Naukri(\.com)?|Internshala|Wellfound|AngelList)\s*$/i,
-      ''
-    )
-    .trim();
+  const cleaned = normalizeText(rawTitle).replace(SITE_SUFFIX_RE, '').trim();
   return isGenericTitle(cleaned) ? '' : cleaned;
+}
+
+function isPortalName(value) {
+  return PORTAL_NAMES.has(normalizeText(value).toLowerCase());
+}
+
+function companyFromSlug(slug) {
+  const cleaned = decodeURIComponent(slug || '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  return cleaned.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+}
+
+function extractCompanyFromUrl(rawUrl, platform) {
+  if (!rawUrl) return '';
+  try {
+    const parsed = new URL(rawUrl);
+    const path = parsed.pathname;
+
+    if (
+      platform === 'Y Combinator Jobs' ||
+      platform === 'Welcome to the Jungle' ||
+      platform === 'Himalayas' ||
+      platform === 'Wellfound'
+    ) {
+      const match = path.match(/\/compan(?:y|ies)\/([^/]+)/i);
+      if (match && match[1]) {
+        return companyFromSlug(match[1]);
+      }
+    }
+
+    return '';
+  } catch {
+    return '';
+  }
 }
 
 function parseTitleByPlatform(rawTitle, platform) {
   const base = normalizeText(rawTitle);
   if (!base) return { jobTitle: '', company: '' };
+
+  const stripSuffix = () => base.replace(SITE_SUFFIX_RE, '').trim();
+
+  const splitAt = (text) => {
+    const inAtMatch = text.match(/^(.+?)\s+(?:in\s+.+?\s+)?at\s+(.+)$/i);
+    if (!inAtMatch) return null;
+    const jobTitle = normalizeText(inAtMatch[1]);
+    const company = normalizeText(inAtMatch[2]);
+    return {
+      jobTitle: !isGenericTitle(jobTitle) ? jobTitle : '',
+      company: !isGenericTitle(company) && !isPortalName(company) ? company : '',
+    };
+  };
 
   if (platform === 'LinkedIn') {
     const stripped = base.replace(/\s*\|\s*LinkedIn\s*$/i, '').trim();
@@ -199,9 +335,144 @@ function parseTitleByPlatform(rawTitle, platform) {
       const parts = stripped.split('|').map(normalizeText).filter(Boolean);
       return {
         jobTitle: parts[0] && !isGenericTitle(parts[0]) ? parts[0] : '',
-        company: parts[1] && !isGenericTitle(parts[1]) ? parts[1] : '',
+        company:
+          parts[1] && !isGenericTitle(parts[1]) && !isPortalName(parts[1])
+            ? parts[1]
+            : '',
       };
     }
+    return { jobTitle: stripped, company: '' };
+  }
+
+  if (platform === 'Indeed') {
+    // Typical shapes: "<Role> - <Company> - <Location> - Indeed.com" or "<Role> - <Location> - Indeed"
+    const stripped = stripSuffix();
+    if (isGenericTitle(stripped)) return { jobTitle: '', company: '' };
+    const parts = stripped
+      .split(/\s+-\s+/)
+      .map(normalizeText)
+      .filter((part) => part && !isPortalName(part));
+    if (parts.length >= 2) {
+      return {
+        jobTitle: !isGenericTitle(parts[0]) ? parts[0] : '',
+        company: parts.length >= 2 && !isGenericTitle(parts[1]) ? parts[1] : '',
+      };
+    }
+    return splitAt(stripped) || { jobTitle: stripped, company: '' };
+  }
+
+  if (platform === 'Glassdoor') {
+    // Typical shapes: "<Company> hiring <Role> Job in ... | Glassdoor" or "<Role> - <Company> | Glassdoor"
+    const stripped = stripSuffix();
+    if (isGenericTitle(stripped)) return { jobTitle: '', company: '' };
+
+    const hiringMatch = stripped.match(
+      /^(.+?)\s+hiring\s+(.+?)(?:\s+Job\s+in\s+.+)?$/i
+    );
+    if (hiringMatch) {
+      const company = normalizeText(hiringMatch[1]);
+      const jobTitle = normalizeText(hiringMatch[2]);
+      return {
+        jobTitle: !isGenericTitle(jobTitle) ? jobTitle : '',
+        company: !isGenericTitle(company) && !isPortalName(company) ? company : '',
+      };
+    }
+
+    if (stripped.includes('|')) {
+      const parts = stripped.split('|').map(normalizeText).filter(Boolean);
+      return {
+        jobTitle: parts[0] && !isGenericTitle(parts[0]) ? parts[0] : '',
+        company:
+          parts[1] && !isGenericTitle(parts[1]) && !isPortalName(parts[1])
+            ? parts[1]
+            : '',
+      };
+    }
+
+    const dashParts = stripped.split(/\s+-\s+/).map(normalizeText).filter(Boolean);
+    if (dashParts.length >= 2) {
+      return {
+        jobTitle: !isGenericTitle(dashParts[0]) ? dashParts[0] : '',
+        company: !isGenericTitle(dashParts[1]) && !isPortalName(dashParts[1]) ? dashParts[1] : '',
+      };
+    }
+
+    return splitAt(stripped) || { jobTitle: stripped, company: '' };
+  }
+
+  if (platform === 'We Work Remotely') {
+    // Typical WWR shape: "<Company>: <Role> - We Work Remotely"
+    const stripped = stripSuffix();
+    if (isGenericTitle(stripped)) return { jobTitle: '', company: '' };
+
+    const colonMatch = stripped.match(/^([^:]{2,60}):\s+(.+)$/);
+    if (colonMatch) {
+      const company = normalizeText(colonMatch[1]);
+      const jobTitle = normalizeText(colonMatch[2]);
+      return {
+        jobTitle: !isGenericTitle(jobTitle) ? jobTitle : '',
+        company: !isGenericTitle(company) && !isPortalName(company) ? company : '',
+      };
+    }
+
+    return splitAt(stripped) || { jobTitle: stripped, company: '' };
+  }
+
+  if (platform === 'Welcome to the Jungle') {
+    const stripped = stripSuffix();
+    if (isGenericTitle(stripped)) return { jobTitle: '', company: '' };
+
+    const atParsed = splitAt(stripped);
+    if (atParsed) return atParsed;
+
+    const dashParts = stripped.split(/\s+[\|\-–]\s+/).map(normalizeText).filter(Boolean);
+    if (dashParts.length >= 2) {
+      return {
+        jobTitle: !isGenericTitle(dashParts[0]) ? dashParts[0] : '',
+        company:
+          !isGenericTitle(dashParts[1]) && !isPortalName(dashParts[1])
+            ? dashParts[1]
+            : '',
+      };
+    }
+
+    return { jobTitle: stripped, company: '' };
+  }
+
+  if (
+    platform === 'HiringCafe' ||
+    platform === 'Himalayas' ||
+    platform === 'Y Combinator Jobs' ||
+    platform === 'ZipRecruiter' ||
+    platform === 'Wellfound'
+  ) {
+    const stripped = stripSuffix();
+    if (isGenericTitle(stripped)) return { jobTitle: '', company: '' };
+
+    const jobInAt = stripped.match(/^(.+?)\s+Job\s+in\s+.+?\s+at\s+(.+)$/i);
+    if (jobInAt) {
+      const jobTitle = normalizeText(jobInAt[1]);
+      const company = normalizeText(jobInAt[2]);
+      return {
+        jobTitle: !isGenericTitle(jobTitle) ? jobTitle : '',
+        company: !isGenericTitle(company) && !isPortalName(company) ? company : '',
+      };
+    }
+
+    const atParsed = splitAt(stripped);
+    if (atParsed) return atParsed;
+
+    const sepParts = stripped.split(/\s+[\|\-–]\s+/).map(normalizeText).filter(Boolean);
+    if (sepParts.length >= 2) {
+      return {
+        jobTitle: !isGenericTitle(sepParts[0]) ? sepParts[0] : '',
+        company:
+          !isGenericTitle(sepParts[1]) && !isPortalName(sepParts[1])
+            ? sepParts[1]
+            : '',
+      };
+    }
+
     return { jobTitle: stripped, company: '' };
   }
 
@@ -237,46 +508,7 @@ function parseTitleByPlatform(rawTitle, platform) {
     const stripped = base.replace(/\s*[\|\-–]\s*Internshala\s*$/i, '').trim();
     if (isGenericTitle(stripped)) return { jobTitle: '', company: '' };
 
-    const inAtMatch = stripped.match(/^(.+?)\s+in\s+.+?\s+at\s+(.+)$/i);
-    if (inAtMatch) {
-      const jobTitle = normalizeText(inAtMatch[1]);
-      const company = normalizeText(inAtMatch[2]);
-      return {
-        jobTitle: !isGenericTitle(jobTitle) ? jobTitle : '',
-        company: !isGenericTitle(company) ? company : '',
-      };
-    }
-
-    const atMatch = stripped.match(/^(.+?)\s+at\s+(.+)$/i);
-    if (atMatch) {
-      const jobTitle = normalizeText(atMatch[1]);
-      const company = normalizeText(atMatch[2]);
-      return {
-        jobTitle: !isGenericTitle(jobTitle) ? jobTitle : '',
-        company: !isGenericTitle(company) ? company : '',
-      };
-    }
-
-    return { jobTitle: stripped, company: '' };
-  }
-
-  if (platform === 'Wellfound') {
-    const stripped = base
-      .replace(/\s*[\|\-–]\s*(Wellfound|AngelList)\s*$/i, '')
-      .trim();
-    if (isGenericTitle(stripped)) return { jobTitle: '', company: '' };
-
-    const atMatch = stripped.match(/^(.+?)\s+at\s+(.+)$/i);
-    if (atMatch) {
-      const jobTitle = normalizeText(atMatch[1]);
-      const company = normalizeText(atMatch[2]);
-      return {
-        jobTitle: !isGenericTitle(jobTitle) ? jobTitle : '',
-        company: !isGenericTitle(company) ? company : '',
-      };
-    }
-
-    return { jobTitle: stripped, company: '' };
+    return splitAt(stripped) || { jobTitle: stripped, company: '' };
   }
 
   return { jobTitle: '', company: '' };
@@ -291,27 +523,46 @@ function scrapePageJobData(platform) {
     'jobs',
     'job search',
     'linkedin',
+    'indeed',
+    'glassdoor',
+    'wellfound',
+    'angellist',
+    'hiringcafe',
+    'hiring.cafe',
+    'himalayas',
+    'y combinator',
+    'y combinator jobs',
+    'work at a startup',
+    'we work remotely',
+    'welcome to the jungle',
+    'ziprecruiter',
     'naukri',
     'naukri.com',
     'internshala',
-    'wellfound',
-    'angellist',
     'home',
     'feed',
     'careers',
   ]);
 
-  const isValidTitle = (value) => {
+  const isValidText = (value) => {
     const text = clean(value);
     return Boolean(text && !ignored.has(text.toLowerCase()));
   };
 
-  const pickFirst = (selectors, filterTitle = false) => {
+  const getMeta = (selectors) => {
+    for (const selector of selectors) {
+      const content = clean(document.querySelector(selector)?.getAttribute('content'));
+      if (content) return content;
+    }
+    return '';
+  };
+
+  const pickFirst = (selectors, filter = false) => {
     for (const selector of selectors) {
       const elements = document.querySelectorAll(selector);
       for (const el of elements) {
         const text = clean(el?.textContent);
-        if (text && (!filterTitle || isValidTitle(text))) {
+        if (text && (!filter || isValidText(text))) {
           return text;
         }
       }
@@ -321,6 +572,7 @@ function scrapePageJobData(platform) {
 
   let jobTitle = '';
   let company = '';
+  let metaTitle = '';
 
   // Layer 1: JSON-LD JobPosting schema (all platforms, including @graph arrays)
   const isJobPosting = (node) => {
@@ -358,13 +610,13 @@ function scrapePageJobData(platform) {
       const parsed = JSON.parse(script.textContent || '');
       const posting = findJobPosting(parsed);
       if (posting) {
-        if (!jobTitle && isValidTitle(posting.title)) {
+        if (!jobTitle && isValidText(posting.title)) {
           jobTitle = clean(posting.title);
         }
         const org = posting.hiringOrganization;
         const orgName =
           typeof org === 'string' ? clean(org) : clean(org?.name);
-        if (!company && orgName && isValidTitle(orgName)) {
+        if (!company && orgName && isValidText(orgName)) {
           company = orgName;
         }
         if (jobTitle && company) break;
@@ -374,7 +626,26 @@ function scrapePageJobData(platform) {
     }
   }
 
-  // Layer 2: Per-platform DOM selectors if either field is still empty
+  // Layer 2: OpenGraph / meta tags (skip portal names for company)
+  if (!jobTitle || !company) {
+    metaTitle = getMeta([
+      'meta[property="og:title"]',
+      'meta[name="twitter:title"]',
+      'meta[name="title"]',
+    ]);
+
+    if (!company) {
+      const siteName = getMeta([
+        'meta[property="og:site_name"]',
+        'meta[name="application-name"]',
+      ]);
+      if (siteName && isValidText(siteName)) {
+        company = siteName;
+      }
+    }
+  }
+
+  // Layer 3: Per-platform DOM selectors if either field is still empty
   const platformSelectors = {
     LinkedIn: {
       title: [
@@ -388,6 +659,94 @@ function scrapePageJobData(platform) {
         '.job-details-jobs-unified-top-card__company-name',
         '.jobs-unified-top-card__company-name a',
         '.jobs-unified-top-card__company-name',
+      ],
+    },
+    Indeed: {
+      title: [
+        '[data-testid="jobsearch-JobInfoHeader-title"]',
+        'h1.jobsearch-JobInfoHeader-title',
+        'h2.jobsearch-JobInfoHeader-title',
+        'h1',
+      ],
+      company: [
+        '[data-testid="inlineHeader-companyName"] a',
+        '[data-testid="inlineHeader-companyName"]',
+        '[data-company-name="true"]',
+        '.jobsearch-CompanyInfoContainer a',
+      ],
+    },
+    Glassdoor: {
+      title: [
+        '[data-test="job-title"]',
+        '[data-testid="job-title"]',
+        'h1[id^="jd-job-title"]',
+        'h1',
+      ],
+      company: [
+        '[data-test="employer-name"]',
+        '[data-testid="employer-name"]',
+        '[class*="EmployerProfile_employerName"]',
+        '[class*="employerName"]',
+      ],
+    },
+    Wellfound: {
+      title: ['[data-test="JobTitle"]', 'h1'],
+      company: [
+        'a[href^="/company/"]',
+        'header a[href*="/company/"]',
+        '[class*="companyName"]',
+      ],
+    },
+    HiringCafe: {
+      title: ['[class*="job-title"]', 'h1'],
+      company: [
+        '[class*="company-name"]',
+        '[class*="companyName"]',
+        '[class*="employer"]',
+        'a[href*="company"]',
+      ],
+    },
+    Himalayas: {
+      title: ['h1'],
+      company: [
+        'a[href^="/companies/"]',
+        '[class*="company-name"]',
+        '[data-testid*="company"]',
+      ],
+    },
+    'Y Combinator Jobs': {
+      title: ['h1', '.company-name + div'],
+      company: [
+        'a[href^="/companies/"]',
+        '.company-name',
+        '.ycdc-card-title',
+        'div[class*="company"] a',
+      ],
+    },
+    'We Work Remotely': {
+      title: ['.listing-header-container h1', 'h1'],
+      company: [
+        '.company-card h2 a',
+        '.company-card h2',
+        '.listing-header-container h2 a',
+        'a[href^="/company/"]',
+      ],
+    },
+    'Welcome to the Jungle': {
+      title: ['[data-testid="job-metadata-block"] h1', 'h1'],
+      company: [
+        '[data-testid="job-company-name"]',
+        'a[href*="/companies/"] span',
+        'a[href*="/companies/"]',
+      ],
+    },
+    ZipRecruiter: {
+      title: ['[data-testid="job-title"]', 'h1'],
+      company: [
+        '[data-testid="company-name"]',
+        'a[href*="/co/"]',
+        '[class*="hiring_company"]',
+        'a[class*="company"]',
       ],
     },
     Naukri: {
@@ -407,14 +766,6 @@ function scrapePageJobData(platform) {
         'a[href*="/company/"]',
       ],
     },
-    Wellfound: {
-      title: ['h1'],
-      company: [
-        'a[href^="/company/"]',
-        'header a[href*="/company/"]',
-        '[class*="companyName"]',
-      ],
-    },
   };
 
   const selectors = platformSelectors[platform];
@@ -427,15 +778,16 @@ function scrapePageJobData(platform) {
     }
   }
 
-  // Layer 3 (DOM part): Generic first non-empty h1 if jobTitle is still empty
+  // Generic first non-empty h1 if jobTitle is still empty
   if (!jobTitle) {
     jobTitle = pickFirst(['h1'], true);
   }
 
-  return { jobTitle, company };
+  return { jobTitle, company, metaTitle };
 }
 
-// Unified 3-layer extraction pipeline for the active tab
+// Unified 4-layer extraction pipeline:
+// JSON-LD JobPosting → OpenGraph/meta → DOM selectors → URL/title fallback
 async function extractJobData(tab) {
   const rawUrl = tab?.url || '';
   const hasHttpUrl = isHttpUrl(rawUrl);
@@ -444,8 +796,9 @@ async function extractJobData(tab) {
 
   let jobTitle = '';
   let company = '';
+  let metaTitle = '';
 
-  // Layer 1 + Layer 2 (DOM) + Layer 3 (generic h1) via injected script
+  // Layers 1, 2, 3 via injected script
   if (
     hasHttpUrl &&
     typeof tab.id === 'number' &&
@@ -462,29 +815,40 @@ async function extractJobData(tab) {
         if (scraped.jobTitle && !isGenericTitle(scraped.jobTitle)) {
           jobTitle = normalizeText(scraped.jobTitle);
         }
-        if (scraped.company && !isGenericTitle(scraped.company)) {
+        if (scraped.company && !isGenericTitle(scraped.company) && !isPortalName(scraped.company)) {
           company = normalizeText(scraped.company);
         }
+        metaTitle = normalizeText(scraped.metaTitle);
       }
     } catch {
-      // Gracefully fall back to tab.title parsing on restricted pages (e.g., chrome://)
+      // Gracefully fall back to URL/title parsing on restricted pages (e.g., chrome://)
     }
   }
 
-  // Layer 2 (tab.title fallback per platform) if either field is still empty
+  // Layer 2 / Layer 4: Parse OpenGraph metaTitle first, then tab.title
+  if ((!jobTitle || !company) && metaTitle) {
+    const parsedMeta = parseTitleByPlatform(metaTitle, platform);
+    if (!jobTitle && parsedMeta.jobTitle) jobTitle = parsedMeta.jobTitle;
+    if (!company && parsedMeta.company) company = parsedMeta.company;
+  }
+
   if (!jobTitle || !company) {
     const parsedTitle = parseTitleByPlatform(tab?.title, platform);
-    if (!jobTitle && parsedTitle.jobTitle) {
-      jobTitle = parsedTitle.jobTitle;
-    }
-    if (!company && parsedTitle.company) {
-      company = parsedTitle.company;
+    if (!jobTitle && parsedTitle.jobTitle) jobTitle = parsedTitle.jobTitle;
+    if (!company && parsedTitle.company) company = parsedTitle.company;
+  }
+
+  // Layer 4: URL slug fallback for company on supported platforms
+  if (!company) {
+    const slugCompany = extractCompanyFromUrl(rawUrl, platform);
+    if (slugCompany && !isPortalName(slugCompany)) {
+      company = slugCompany;
     }
   }
 
-  // Layer 3 (generic tab.title fallback) if jobTitle is still empty
+  // Layer 4: Final generic title fallback if jobTitle is still empty
   if (!jobTitle) {
-    jobTitle = cleanGenericTitle(tab?.title);
+    jobTitle = cleanGenericTitle(metaTitle) || cleanGenericTitle(tab?.title);
   }
 
   return { company, jobTitle, platform, jobUrl };
