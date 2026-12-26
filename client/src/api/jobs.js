@@ -1,58 +1,6 @@
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api').replace(
-  /\/+$/,
-  ''
-);
+import { ApiError, request } from './http.js';
 
-export class ApiError extends Error {
-  constructor(message, { status = 0, errors = null } = {}) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.errors = errors;
-  }
-}
-
-async function request(path, options = {}) {
-  const { headers, ...rest } = options;
-
-  let response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...headers,
-      },
-      ...rest,
-    });
-  } catch (err) {
-    if (err.name === 'AbortError') {
-      throw err;
-    }
-    throw new ApiError(
-      'Unable to reach the JobTrack server. Make sure the backend is running on port 5001.'
-    );
-  }
-
-  let data = null;
-  const contentType = response.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) {
-    try {
-      data = await response.json();
-    } catch {
-      data = null;
-    }
-  }
-
-  if (!response.ok) {
-    const message =
-      data?.message || `Request failed with status ${response.status}.`;
-    const errors =
-      data?.errors && typeof data.errors === 'object' ? data.errors : null;
-    throw new ApiError(message, { status: response.status, errors });
-  }
-
-  return data;
-}
+export { ApiError };
 
 export function fetchJobs({ status, q, sortBy, order, signal } = {}) {
   const params = new URLSearchParams();

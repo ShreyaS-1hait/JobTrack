@@ -7,8 +7,11 @@ import {
   deleteJob,
 } from '../controllers/jobController.js';
 import validateObjectId from '../middleware/validateObjectId.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 const router = Router();
+
+router.use(protect);
 
 router.get('/', getJobs);
 router.get('/:id', validateObjectId, getJobById);

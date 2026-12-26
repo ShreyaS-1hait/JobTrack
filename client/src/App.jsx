@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { createJob, deleteJob, fetchJobs, updateJob } from './api/jobs.js';
 import { EMPTY_COUNTS } from './constants/statuses.js';
+import AuthScreen from './components/AuthScreen.jsx';
 import SummaryCards from './components/SummaryCards.jsx';
 import PipelineInsights from './components/PipelineInsights.jsx';
 import JobFilters from './components/JobFilters.jsx';
@@ -12,7 +14,7 @@ import DeleteModal from './components/DeleteModal.jsx';
 import { IconAlert, IconBriefcase, IconClose, IconPlus } from './components/Icons.jsx';
 import './App.css';
 
-export default function App() {
+function JobTrackWorkspace({ user, onLogout }) {
   const [jobs, setJobs] = useState([]);
   const [counts, setCounts] = useState(EMPTY_COUNTS);
   const [statusFilter, setStatusFilter] = useState('All');
@@ -237,10 +239,25 @@ export default function App() {
             </div>
           </div>
 
-          <button type="button" className="btn btn-primary" onClick={handleOpenCreate}>
-            <IconPlus className="icon-sm" />
-            <span>Add Application</span>
-          </button>
+          <div className="header-actions">
+            <div className="user-chip" title={user.email}>
+              <span className="user-name">{user.name}</span>
+              <span className="user-email">{user.email}</span>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onLogout}
+            >
+              Logout
+            </button>
+
+            <button type="button" className="btn btn-primary" onClick={handleOpenCreate}>
+              <IconPlus className="icon-sm" />
+              <span>Add Application</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -374,5 +391,36 @@ export default function App() {
         />
       )}
     </div>
+  );
+}
+
+function AppContent() {
+  const { user, token, loading, logout } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="auth-page" aria-live="polite" aria-busy="true">
+        <div className="auth-loading">
+          <div className="brand-mark" aria-hidden="true">
+            <IconBriefcase className="icon-md" />
+          </div>
+          <p>Checking session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !token) {
+    return <AuthScreen />;
+  }
+
+  return <JobTrackWorkspace key={user.id} user={user} onLogout={logout} />;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

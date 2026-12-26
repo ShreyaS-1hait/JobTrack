@@ -1,4 +1,9 @@
-const API_ENDPOINT = 'http://localhost:5001/api/jobs';
+const API_BASE = 'http://localhost:5001/api';
+const API_JOBS_ENDPOINT = `${API_BASE}/jobs`;
+const API_LOGIN_ENDPOINT = `${API_BASE}/auth/login`;
+const API_REGISTER_ENDPOINT = `${API_BASE}/auth/register`;
+const API_ME_ENDPOINT = `${API_BASE}/auth/me`;
+
 const TRACKING_PARAMS = new Set([
   'src',
   'refid',
@@ -22,16 +27,14 @@ const GENERIC_TITLES = new Set([
   'careers',
 ]);
 
-function setStatus(type, message) {
-  const statusEl = document.getElementById('status');
-  statusEl.className = `is-visible is-${type}`;
-  statusEl.textContent = message;
+function setBanner(el, type, message) {
+  el.className = `status-banner is-visible is-${type}`;
+  el.textContent = message;
 }
 
-function clearStatus() {
-  const statusEl = document.getElementById('status');
-  statusEl.className = '';
-  statusEl.textContent = '';
+function clearBanner(el) {
+  el.className = 'status-banner';
+  el.textContent = '';
 }
 
 function isHttpUrl(value) {
@@ -58,6 +61,60 @@ function isExperienceText(value) {
   return /\b\d+\s*(?:[-–to]+\s*\d+\+?\s*)?(?:years?|yrs?)\b|\bexp(?:erience)?\b|\bfresher\b/i.test(
     text
   );
+}
+
+// Chrome storage helpers for authToken & authUser
+function getStoredAuth() {
+  return new Promise((resolve) => {
+    if (typeof chrome === 'undefined' || !chrome.storage?.local) {
+      resolve({ authToken: '', authUser: null });
+      return;
+    }
+    chrome.storage.local.get(['authToken', 'authUser'], (result) => {
+      resolve({
+        authToken: typeof result?.authToken === 'string' ? result.authToken : '',
+        authUser: result?.authUser || null,
+      });
+    });
+  });
+}
+
+function setStoredAuth(authToken, authUser) {
+  return new Promise((resolve) => {
+    if (typeof chrome === 'undefined' || !chrome.storage?.local) {
+      resolve();
+      return;
+    }
+    chrome.storage.local.set({ authToken, authUser }, () => resolve());
+  });
+}
+
+function clearStoredAuth() {
+  return new Promise((resolve) => {
+    if (typeof chrome === 'undefined' || !chrome.storage?.local) {
+      resolve();
+      return;
+    }
+    chrome.storage.local.remove(['authToken', 'authUser'], () => resolve());
+  });
+}
+
+async function parseJsonSafe(response) {
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) return null;
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function extractApiError(data, status, fallback) {
+  const fieldErrors =
+    data?.errors && typeof data.errors === 'object'
+      ? Object.values(data.errors).join(' ')
+      : '';
+  return fieldErrors || data?.message || `${fallback} (HTTP ${status}).`;
 }
 
 function detectPlatform(url) {
@@ -440,16 +497,70 @@ function setIfNonEmpty(input, value) {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  const loadingSection = document.getElementById('loading-section');
+  const authSection = document.getElementById('auth-section');
+  const appSection = document.getElementById('app-section');
+
+  const tabLogin = document.getElementById('tab-login');
+  const tabRegister = document.getElementById('tab-register');
+  const authForm = document.getElementById('auth-form');
+  const nameField = document.getElementById('name-field');
+  const authNameInput = document.getElementById('auth-name');
+  const authEmailInput = document.getElementById('auth-email');
+  const authPasswordInput = document.getElementById('auth-password');
+  const authSubmitBtn = document.getElementById('auth-submit');
+  const authStatusEl = document.getElementById('auth-status');
+
+  const userNameEl = document.getElementById('user-name');
+  const userEmailEl = document.getElementById('user-email');
+  const logoutBtn = document.getElementById('logout-btn');
+
   const form = document.getElementById('job-form');
   const companyInput = document.getElementById('company');
   const jobTitleInput = document.getElementById('jobTitle');
   const platformSelect = document.getElementById('platform');
   const jobUrlInput = document.getElementById('jobUrl');
   const saveBtn = document.getElementById('save-btn');
+  const statusEl = document.getElementById('status');
 
-  // Pre-fill popup fields using the unified extraction pipeline
-  if (typeof chrome !== 'undefined' && chrome.tabs?.query) {
+  let authMode = 'login';
+  let currentToken = '';
+  let currentUser = null;
+  let hasPrefilled = false;
+
+  const showSection = (name) => {
+    loadingSection.classList.toggle('hidden', name !== 'loading');
+    authSection.classList.toggle('hidden', name !== 'auth');
+    appSection.classList.toggle('hidden', name !== 'app');
+  };
+
+  const setAuthMode = (nextMode) => {
+    authMode = nextMode;
+    const isRegister = nextMode === 'register';
+    tabLogin.classList.toggle('is-active', !isRegister);
+    tabLogin.setAttribute('aria-selected', String(!isRegister));
+    tabRegister.classList.toggle('is-active', isRegister);
+    tabRegister.setAttribute('aria-selected', String(isRegister));
+    nameField.classList.toggle('hidden', !isRegister);
+    authPasswordInput.setAttribute(
+      'autocomplete',
+      isRegister ? 'new-password' : 'current-password'
+    );
+    authSubmitBtn.textContent = isRegister ? 'Create Account' : 'Sign In';
+    clearBanner(authStatusEl);
+  };
+
+  const renderUser = (user) => {
+    userNameEl.textContent = user?.name || user?.email || 'Signed in';
+    userEmailEl.textContent = user?.name && user?.email ? user.email : '';
+  };
+
+  const prefillFromActiveTab = () => {
+    if (hasPrefilled) return;
+    if (typeof chrome === 'undefined' || !chrome.tabs?.query) return;
+    hasPrefilled = true;
+
     chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
       const tab = tabs?.[0];
       if (!tab) return;
@@ -472,11 +583,129 @@ document.addEventListener('DOMContentLoaded', () => {
       setIfNonEmpty(jobTitleInput, extracted.jobTitle);
       setIfNonEmpty(companyInput, extracted.company);
     });
-  }
+  };
 
+  const switchToAuth = async (message = '', type = 'error') => {
+    currentToken = '';
+    currentUser = null;
+    await clearStoredAuth();
+    clearBanner(statusEl);
+    showSection('auth');
+    if (message) {
+      setBanner(authStatusEl, type, message);
+    } else {
+      clearBanner(authStatusEl);
+    }
+  };
+
+  const enterApp = (token, user) => {
+    currentToken = token;
+    currentUser = user;
+    renderUser(user);
+    showSection('app');
+    prefillFromActiveTab();
+  };
+
+  // Tab switch handlers
+  tabLogin.addEventListener('click', () => setAuthMode('login'));
+  tabRegister.addEventListener('click', () => setAuthMode('register'));
+
+  // Logout handler
+  logoutBtn.addEventListener('click', async () => {
+    await switchToAuth('Signed out.', 'info');
+  });
+
+  // Auth submit handler (Login / Register)
+  authForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearBanner(authStatusEl);
+
+    const isRegister = authMode === 'register';
+    const name = authNameInput.value.trim();
+    const email = authEmailInput.value.trim();
+    const password = authPasswordInput.value;
+
+    if (isRegister && !name) {
+      setBanner(authStatusEl, 'error', 'Name is required to create an account.');
+      authNameInput.focus();
+      return;
+    }
+
+    if (!email) {
+      setBanner(authStatusEl, 'error', 'Email is required.');
+      authEmailInput.focus();
+      return;
+    }
+
+    if (!password) {
+      setBanner(authStatusEl, 'error', 'Password is required.');
+      authPasswordInput.focus();
+      return;
+    }
+
+    if (isRegister && password.length < 6) {
+      setBanner(authStatusEl, 'error', 'Password must be at least 6 characters.');
+      authPasswordInput.focus();
+      return;
+    }
+
+    authSubmitBtn.disabled = true;
+    authSubmitBtn.textContent = isRegister ? 'Creating account...' : 'Signing in...';
+
+    try {
+      const endpoint = isRegister ? API_REGISTER_ENDPOINT : API_LOGIN_ENDPOINT;
+      const body = isRegister ? { name, email, password } : { email, password };
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const data = await parseJsonSafe(response);
+      if (!response.ok) {
+        setBanner(
+          authStatusEl,
+          'error',
+          extractApiError(
+            data,
+            response.status,
+            isRegister ? 'Registration failed' : 'Sign in failed'
+          )
+        );
+        return;
+      }
+
+      if (!data?.token || !data?.user) {
+        setBanner(authStatusEl, 'error', 'Unexpected response from auth server.');
+        return;
+      }
+
+      await setStoredAuth(data.token, data.user);
+      authPasswordInput.value = '';
+      clearBanner(authStatusEl);
+      enterApp(data.token, data.user);
+    } catch {
+      setBanner(
+        authStatusEl,
+        'error',
+        'Could not reach JobTrack server at http://localhost:5001. Is the backend running?'
+      );
+    } finally {
+      authSubmitBtn.disabled = false;
+      authSubmitBtn.textContent = isRegister ? 'Create Account' : 'Sign In';
+    }
+  });
+
+  // Save job submit handler
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    clearStatus();
+    clearBanner(statusEl);
+
+    if (!currentToken) {
+      await switchToAuth('Please sign in to save job applications.', 'error');
+      return;
+    }
 
     const company = companyInput.value.trim();
     const jobTitle = jobTitleInput.value.trim();
@@ -485,19 +714,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const jobUrl = rawJobUrl ? cleanJobUrl(rawJobUrl) : '';
 
     if (!company) {
-      setStatus('error', 'Company name is required.');
+      setBanner(statusEl, 'error', 'Company name is required.');
       companyInput.focus();
       return;
     }
 
     if (!jobTitle) {
-      setStatus('error', 'Job title is required.');
+      setBanner(statusEl, 'error', 'Job title is required.');
       jobTitleInput.focus();
       return;
     }
 
     if (jobUrl && !isHttpUrl(jobUrl)) {
-      setStatus('error', 'Job URL must start with http:// or https://.');
+      setBanner(statusEl, 'error', 'Job URL must start with http:// or https://.');
       jobUrlInput.focus();
       return;
     }
@@ -515,37 +744,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
     saveBtn.disabled = true;
     saveBtn.textContent = 'Saving...';
-    setStatus('info', 'Saving to JobTrack...');
+    setBanner(statusEl, 'info', 'Saving to JobTrack...');
 
     try {
-      const response = await fetch(API_ENDPOINT, {
+      const response = await fetch(API_JOBS_ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${currentToken}`,
+        },
         body: JSON.stringify(payload),
       });
 
-      const contentType = response.headers.get('content-type') || '';
-      const data = contentType.includes('application/json')
-        ? await response.json()
-        : null;
-
-      if (!response.ok) {
-        const fieldErrors =
-          data?.errors && typeof data.errors === 'object'
-            ? Object.values(data.errors).join(' ')
-            : '';
-        const message =
-          fieldErrors ||
-          data?.message ||
-          `Failed to save (HTTP ${response.status}).`;
-        setStatus('error', message);
+      if (response.status === 401) {
+        await switchToAuth(
+          'Your session expired or is invalid. Please sign in again.',
+          'error'
+        );
         return;
       }
 
-      setStatus('success', `Saved "${jobTitle}" at ${company} (${platform}).`);
+      const data = await parseJsonSafe(response);
+      if (!response.ok) {
+        setBanner(
+          statusEl,
+          'error',
+          extractApiError(data, response.status, 'Failed to save')
+        );
+        return;
+      }
+
+      setBanner(statusEl, 'success', `Saved "${jobTitle}" at ${company} (${platform}).`);
       companyInput.value = '';
     } catch {
-      setStatus(
+      setBanner(
+        statusEl,
         'error',
         'Could not reach JobTrack server at http://localhost:5001. Is the backend running?'
       );
@@ -554,4 +787,59 @@ document.addEventListener('DOMContentLoaded', () => {
       saveBtn.textContent = 'Save to JobTrack';
     }
   });
+
+  // Validate stored auth token on popup open
+  const { authToken, authUser } = await getStoredAuth();
+  if (!authToken) {
+    showSection('auth');
+    return;
+  }
+
+  showSection('loading');
+  try {
+    const response = await fetch(API_ME_ENDPOINT, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+
+    if (response.status === 401) {
+      await switchToAuth('Your session expired. Please sign in again.', 'error');
+      return;
+    }
+
+    const data = await parseJsonSafe(response);
+    if (!response.ok) {
+      // Non-401 server error: keep session if cached user exists, surface message
+      if (authUser) {
+        enterApp(authToken, authUser);
+        setBanner(
+          statusEl,
+          'error',
+          extractApiError(data, response.status, 'Could not verify session')
+        );
+      } else {
+        await switchToAuth('Could not verify your session. Please sign in.', 'error');
+      }
+      return;
+    }
+
+    const verifiedUser = data?.user || authUser;
+    await setStoredAuth(authToken, verifiedUser);
+    enterApp(authToken, verifiedUser);
+  } catch {
+    if (authUser) {
+      enterApp(authToken, authUser);
+      setBanner(
+        statusEl,
+        'error',
+        'Could not reach JobTrack server at http://localhost:5001. Is the backend running?'
+      );
+    } else {
+      showSection('auth');
+      setBanner(
+        authStatusEl,
+        'error',
+        'Could not reach JobTrack server at http://localhost:5001. Is the backend running?'
+      );
+    }
+  }
 });

@@ -36,8 +36,9 @@ const pickAllowedFields = (body = {}) => {
   return payload;
 };
 
-const getStatusCounts = async () => {
+const getStatusCounts = async (userId) => {
   const rows = await Job.aggregate([
+    { $match: { user: userId } },
     { $group: { _id: '$status', count: { $sum: 1 } } },
   ]);
 
@@ -59,7 +60,7 @@ const getStatusCounts = async () => {
 export const getJobs = async (req, res, next) => {
   try {
     const { status, q, sortBy = 'appliedDate', order = 'desc' } = req.query;
-    const filter = {};
+    const filter = { user: req.user._id };
 
     if (typeof status === 'string' && status.trim() && status.trim() !== 'All') {
       const normalizedStatus = status.trim();
@@ -85,7 +86,7 @@ export const getJobs = async (req, res, next) => {
 
     const [jobs, counts] = await Promise.all([
       Job.find(filter).sort(sort).lean(),
-      getStatusCounts(),
+      getStatusCounts(req.user._id),
     ]);
 
     return res.status(200).json({ jobs, counts });
@@ -96,7 +97,7 @@ export const getJobs = async (req, res, next) => {
 
 export const getJobById = async (req, res, next) => {
   try {
-    const job = await Job.findById(req.params.id).lean();
+    const job = await Job.findOne({ _id: req.params.id, user: req.user._id }).lean();
 
     if (!job) {
       return res.status(404).json({ message: 'Job application not found' });
@@ -111,7 +112,7 @@ export const getJobById = async (req, res, next) => {
 export const createJob = async (req, res, next) => {
   try {
     const payload = pickAllowedFields(req.body);
-    const job = await Job.create(payload);
+    const job = await Job.create({ ...payload, user: req.user._id });
 
     return res.status(201).json(job);
   } catch (error) {
@@ -127,8 +128,8 @@ export const updateJob = async (req, res, next) => {
       return res.status(400).json({ message: 'No valid fields provided for update' });
     }
 
-    const job = await Job.findByIdAndUpdate(
-      req.params.id,
+    const job = await Job.findOneAndUpdate(
+      { _id: req.params.id, user: req.user._id },
       { $set: payload },
       { new: true, runValidators: true }
     );
@@ -145,7 +146,10 @@ export const updateJob = async (req, res, next) => {
 
 export const deleteJob = async (req, res, next) => {
   try {
-    const job = await Job.findByIdAndDelete(req.params.id);
+    const job = await Job.findOneAndDelete({
+      _id: req.params.id,
+      user: req.user._id,
+    });
 
     if (!job) {
       return res.status(404).json({ message: 'Job application not found' });
