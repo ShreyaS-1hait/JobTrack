@@ -137,41 +137,63 @@ function JobTrackWorkspace({ user, onLogout }) {
   };
 
   const handleQuickStatusChange = async (job, nextStatus) => {
-    if (job.status === nextStatus) return;
+    if (!job || job.status === nextStatus) return;
 
     const previousStatus = job.status;
+    const previousJobs = jobs;
+    const previousCounts = counts;
+    const previousSelectedJob = selectedJob;
+
     setUpdatingStatusId(job._id);
     setActionError('');
+
+    // Optimistically move card / update row and summary counts
+    setJobs((prev) => {
+      const nextList = prev.map((item) =>
+        item._id === job._id ? { ...item, status: nextStatus } : item
+      );
+      return statusFilter !== 'All' && statusFilter !== nextStatus
+        ? nextList.filter((item) => item._id !== job._id)
+        : nextList;
+    });
+    setCounts((prev) => ({
+      ...prev,
+      [previousStatus]: Math.max(0, (prev[previousStatus] ?? 0) - 1),
+      [nextStatus]: (prev[nextStatus] ?? 0) + 1,
+    }));
+    setSelectedJob((current) =>
+      current && current._id === job._id ? { ...current, status: nextStatus } : current
+    );
+
     try {
       const updated = await updateJob(job._id, { status: nextStatus });
 
-      // Move card / update row and summary counts immediately
-      setJobs((prev) => {
-        const nextList = prev.map((item) =>
-          item._id === job._id ? updated || { ...item, status: nextStatus } : item
+      if (updated) {
+        setJobs((prev) =>
+          prev.map((item) => (item._id === job._id ? updated : item))
         );
-        return statusFilter !== 'All' && statusFilter !== nextStatus
-          ? nextList.filter((item) => item._id !== job._id)
-          : nextList;
-      });
-      setCounts((prev) => ({
-        ...prev,
-        [previousStatus]: Math.max(0, (prev[previousStatus] ?? 0) - 1),
-        [nextStatus]: (prev[nextStatus] ?? 0) + 1,
-      }));
-      setSelectedJob((current) =>
-        current && current._id === job._id
-          ? updated || { ...current, status: nextStatus }
-          : current
-      );
+        setSelectedJob((current) =>
+          current && current._id === job._id ? updated : current
+        );
+      }
 
       setToast(`${job.company} moved to ${nextStatus}`);
       setRefreshTick((prev) => prev + 1);
     } catch (error) {
+      // Revert optimistic UI state if backend update fails
+      setJobs(previousJobs);
+      setCounts(previousCounts);
+      setSelectedJob(previousSelectedJob);
       setActionError(error.message || 'Failed to update application status.');
     } finally {
       setUpdatingStatusId(null);
     }
+  };
+
+  const handleStatusChangeById = (jobId, nextStatus) => {
+    const job = jobs.find((item) => item._id === jobId);
+    if (!job || job.status === nextStatus) return;
+    return handleQuickStatusChange(job, nextStatus);
   };
 
   const handleOpenDelete = (job) => {
@@ -342,6 +364,7 @@ function JobTrackWorkspace({ user, onLogout }) {
               onEdit={handleOpenEdit}
               onDelete={handleOpenDelete}
               onQuickStatusChange={handleQuickStatusChange}
+              onStatusChange={handleStatusChangeById}
             />
           ) : (
             <JobTable

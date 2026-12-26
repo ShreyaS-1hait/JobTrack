@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { JOB_STATUSES } from '../constants/statuses.js';
 import { formatDate, getSafeHttpUrl } from '../utils/format.js';
 import StatusBadge from './StatusBadge.jsx';
@@ -23,7 +24,13 @@ export default function JobBoard({
   onEdit,
   onDelete,
   onQuickStatusChange,
+  onStatusChange,
 }) {
+  const [draggedJobId, setDraggedJobId] = useState(null);
+  const [dragOverColumn, setDragOverColumn] = useState(null);
+  const draggedJobRef = useRef(null);
+  const didDragRef = useRef(false);
+
   if (loading) {
     return (
       <div className="board-loading" aria-live="polite" aria-busy="true">
@@ -96,13 +103,100 @@ export default function JobBoard({
     }
   };
 
+  const handleDragStart = (event, job) => {
+    if (event.target instanceof Element && event.target.closest('select, button, a')) {
+      event.preventDefault();
+      return;
+    }
+
+    didDragRef.current = true;
+    draggedJobRef.current = { id: job._id, status: job.status };
+    setDraggedJobId(job._id);
+
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(
+      'application/json',
+      JSON.stringify({ jobId: job._id, status: job.status })
+    );
+    event.dataTransfer.setData('text/plain', job._id);
+  };
+
+  const handleDragEnd = () => {
+    draggedJobRef.current = null;
+    setDraggedJobId(null);
+    setDragOverColumn(null);
+    setTimeout(() => {
+      didDragRef.current = false;
+    }, 0);
+  };
+
+  const handleColumnDragOver = (event, targetStatus) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+
+    const sourceStatus = draggedJobRef.current?.status;
+    if (sourceStatus && sourceStatus === targetStatus) {
+      if (dragOverColumn === targetStatus) setDragOverColumn(null);
+      return;
+    }
+
+    if (dragOverColumn !== targetStatus) {
+      setDragOverColumn(targetStatus);
+    }
+  };
+
+  const handleColumnDragLeave = (event, targetStatus) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    if (dragOverColumn === targetStatus) {
+      setDragOverColumn(null);
+    }
+  };
+
+  const handleColumnDrop = (event, targetStatus) => {
+    event.preventDefault();
+
+    let payload = draggedJobRef.current;
+    if (!payload) {
+      try {
+        const parsed = JSON.parse(event.dataTransfer.getData('application/json'));
+        if (parsed?.jobId) {
+          payload = { id: parsed.jobId, status: parsed.status };
+        }
+      } catch {
+        payload = null;
+      }
+    }
+
+    draggedJobRef.current = null;
+    setDraggedJobId(null);
+    setDragOverColumn(null);
+
+    if (!payload?.id || payload.status === targetStatus) return;
+
+    if (onStatusChange) {
+      onStatusChange(payload.id, targetStatus);
+    }
+  };
+
+  const handleCardClick = (job) => {
+    if (didDragRef.current) return;
+    onSelect(job);
+  };
+
   return (
     <div className="board-scroll" aria-label="Kanban board view">
       <div className="board-grid">
         {JOB_STATUSES.map((status) => {
           const columnJobs = jobsByStatus[status];
+          const isDragOver = dragOverColumn === status;
           return (
-            <div key={status} className={`board-column col-${status.toLowerCase()}`}>
+            <div
+              key={status}
+              className={`board-column col-${status.toLowerCase()} ${isDragOver ? 'is-drag-over' : ''}`}
+              onDragOver={(e) => handleColumnDragOver(e, status)}
+              onDragLeave={(e) => handleColumnDragLeave(e, status)}
+              onDrop={(e) => handleColumnDrop(e, status)}
+            >
               <div className="board-column-header">
                 <div className="board-column-title">
                   <span className="column-dot" aria-hidden="true" />
@@ -113,18 +207,24 @@ export default function JobBoard({
 
               <div className="board-column-body">
                 {columnJobs.length === 0 ? (
-                  <div className="board-column-empty">No applications</div>
+                  <div className="board-column-empty">
+                    {isDragOver ? 'Drop to move here' : 'No applications'}
+                  </div>
                 ) : (
                   columnJobs.map((job) => {
                     const safeUrl = getSafeHttpUrl(job.jobUrl);
                     const isUpdating = updatingStatusId === job._id;
                     const isSelected = selectedJobId === job._id;
+                    const isDragging = draggedJobId === job._id;
 
                     return (
                       <article
                         key={job._id}
-                        className={`kanban-card ${isSelected ? 'is-selected' : ''}`}
-                        onClick={() => onSelect(job)}
+                        draggable={!isUpdating}
+                        className={`kanban-card ${isSelected ? 'is-selected' : ''} ${isDragging ? 'is-dragging' : ''}`}
+                        onDragStart={(e) => handleDragStart(e, job)}
+                        onDragEnd={handleDragEnd}
+                        onClick={() => handleCardClick(job)}
                         onKeyDown={(e) => handleCardKeyDown(e, job)}
                         tabIndex={0}
                         role="button"
