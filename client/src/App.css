@@ -181,6 +181,37 @@
   padding: 10px 16px;
 }
 
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.google-btn-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  overflow: hidden;
+}
+
+.google-btn-wrap[aria-disabled='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 .auth-switch {
   text-align: center;
   font-size: 0.85rem;

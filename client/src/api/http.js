@@ -106,6 +106,15 @@ export function registerRequest(name, email, password) {
   });
 }
 
+export function googleLoginRequest(credential) {
+  return request('/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+    skipAuthRedirect: true,
+    token: '',
+  });
+}
+
 export function fetchMeRequest({ token, signal } = {}) {
   return request('/auth/me', {
     token,

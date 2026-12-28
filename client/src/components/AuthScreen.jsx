@@ -1,11 +1,13 @@
 import { useState } from 'react';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext.jsx';
 import { IconAlert, IconBriefcase } from './Icons.jsx';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const HAS_GOOGLE_CLIENT_ID = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
 export default function AuthScreen() {
-  const { login, register } = useAuth();
+  const { login, register, loginWithGoogle } = useAuth();
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -81,6 +83,30 @@ export default function AuthScreen() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setFormError('');
+    setFieldErrors({});
+
+    const credential = credentialResponse?.credential;
+    if (!credential) {
+      setFormError('Google did not return a credential token. Please try again.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await loginWithGoogle(credential);
+    } catch (error) {
+      setFormError(error?.message || 'Google sign-in failed. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogleError = () => {
+    setFormError('Google sign-in was cancelled or failed. Please try again.');
   };
 
   return (
@@ -222,6 +248,26 @@ export default function AuthScreen() {
                 : 'Sign In'}
           </button>
         </form>
+
+        {HAS_GOOGLE_CLIENT_ID && (
+          <>
+            <div className="auth-divider" role="separator" aria-label="or">
+              <span>or</span>
+            </div>
+
+            <div className="google-btn-wrap" aria-disabled={isSubmitting}>
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={handleGoogleError}
+                text={isRegister ? 'signup_with' : 'signin_with'}
+                shape="rectangular"
+                size="large"
+                width="368"
+                theme="outline"
+              />
+            </div>
+          </>
+        )}
 
         <p className="auth-switch">
           {isRegister ? 'Already have an account?' : "Don't have an account?"}{' '}

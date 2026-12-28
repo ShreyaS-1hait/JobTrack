@@ -4,6 +4,7 @@ import {
   USER_STORAGE_KEY,
   fetchMeRequest,
   getStoredToken,
+  googleLoginRequest,
   loginRequest,
   registerRequest,
   setUnauthorizedHandler,
@@ -98,8 +99,19 @@ export function AuthProvider({ children }) {
     [persistSession]
   );
 
+  const loginWithGoogle = useCallback(
+    async (credential) => {
+      const data = await googleLoginRequest(credential);
+      persistSession(data.token, data.user);
+      return data.user;
+    },
+    [persistSession]
+  );
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, token, loading, login, register, loginWithGoogle, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
