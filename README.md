@@ -1,40 +1,58 @@
-# JobTrack — Job Application Tracker
+# JobTrack
 
-A full-stack **MERN** web application for tracking job applications, interview stages, and notes in one clean dashboard. Built for the **Frigga Cloud Labs Software Developer Intern** technical assessment.
+A full-stack job application tracker with a companion browser extension. Save postings in one click, move applications from applied to offer, and keep your interview notes next to each role instead of juggling spreadsheets.
 
----
+## Live Links
 
-## Features & Functionality
-
-- **Full CRUD persistence** backed by **MongoDB Atlas** and Mongoose.
-- **Dashboard summary cards** showing total applications and live counts for each status: `Applied`, `Assessment`, `Interview`, `Selected`, and `Rejected` (clickable to filter).
-- **Pipeline Insights strip** displaying active pipeline count (`Applied + Assessment + Interview`), a color-coded segmented status breakdown bar, and Interview / Selection percentages.
-- **Search, filter, and sort** powered by backend query parameters:
-  - Case-insensitive search (`?q=`) by company or job title (debounced on the frontend).
-  - Status filter tabs (`All`, `Applied`, `Assessment`, `Interview`, `Selected`, `Rejected`).
-  - Sorting by `appliedDate` (`desc` / `asc`) or `createdAt` (`desc`).
-- **Table ↔ Kanban Board view toggle** with a segmented switch next to Sort:
-  - **Table view** (desktop table / stacked mobile cards).
-  - **Board view** with 5 status columns matching `JOB_STATUSES` and horizontally scrollable columns on smaller screens.
-- **Job Detail side drawer** that slides in from the right on row/card click (ignoring nested dropdown/button/link clicks), displaying full details, clickable job posting link, description, notes, timestamps (`createdAt` / `updatedAt`), and `Edit` / `Delete` actions.
-- **Quick status updates** directly from each table row or Kanban card (`PUT /api/jobs/:id`), immediately updating position and summary counts.
-- **Create / Edit modal** with client-side and server-side validation for required fields (`company`, `jobTitle`) and `http://` / `https://` `jobUrl` format, plus inline field-level error display.
-- **Delete confirmation modal** and clear **loading** (skeleton), **empty**, **error**, and **toast notification** states throughout.
+- **Web App:** https://jobtrack-seven-xi.vercel.app
+- **API:** https://jobtrack-c9iq.onrender.com
 
 ---
 
-## Technologies Used
+## Features
+
+- **Save postings in one click** with the browser extension and track each role from applied to offer.
+- **Table and Kanban board views** with drag-and-drop status changes, inline status dropdowns, search, sort, and platform filtering.
+- **Keep notes with each job** inside a slide-over detail drawer alongside descriptions, direct posting links, applied dates, and timestamps.
+- **15 supported job sites** with subtle platform tags and automatic link cleaning:
+  `LinkedIn`, `Indeed`, `Glassdoor`, `Wellfound`, `HiringCafe`, `Himalayas`, `Y Combinator Jobs`, `We Work Remotely`, `Welcome to the Jungle`, `ZipRecruiter`, `Naukri`, `Internshala`, `Company Site`, `Referral`, and `Other`.
+- **Pipeline overview** showing total and per-status counts (`Applied`, `Assessment`, `Interview`, `Selected`, `Rejected`), active count, and Interview/Selected rates.
+- **Per-user accounts & authentication:**
+  - Email and password sign-up with a live 5-rule password checklist and independent show/hide password toggles.
+  - One-click **Google Sign-In** (also synced automatically with the browser extension).
+  - **Forgot Password / Reset Password** flow with expiring single-use reset links.
+  - All job applications and counts are scoped privately to the signed-in user.
+
+> **Password reset email note:** On the free tier, the default Resend sender (`onboarding@resend.dev`) only delivers reset emails to the Resend account owner's email address until a custom sending domain is verified in Resend. Locally (when `RESEND_API_KEY` is unset), the server prints the reset link directly in the terminal.
+
+---
+
+## Browser Extension (JobTrack Quick Add)
+
+Save job postings from supported sites straight into your JobTrack account without copy-pasting.
+
+### Install Steps
+1. Download `jobtrack-extension.zip` from the latest GitHub Release ([`v1.0.0-extension`](https://github.com/ShreyaS-1hait/JobTrack/releases/tag/v1.0.0-extension)) and unzip it.
+2. Open `chrome://extensions`, `brave://extensions`, or `edge://extensions` and turn **Developer mode** ON.
+3. Click **Load unpacked** and select the unzipped `extension` folder.
+
+Once loaded, click the extension icon to sign in with email/password or click **Continue with Google** (which opens the web app and syncs your session back automatically).
+
+---
+
+## Tech Stack
 
 | Layer | Stack |
 | --- | --- |
 | **Frontend** | React 19, Vite 8, CSS3 (`/client`, port `5173`) |
-| **Backend** | Node.js, Express 5 with ES Modules (`/server`, port `5001`) |
+| **Backend** | Node.js, Express 5, ES Modules (`/server`, port `5001`) |
 | **Database** | MongoDB Atlas, Mongoose 9 |
-| **Tooling** | CodeZero (`frigga.code0`), Git / GitHub, ESLint, `curl` |
+| **Auth & Email** | JWT, `bcryptjs`, `google-auth-library` / `@react-oauth/google`, Resend HTTP API |
+| **Extension** | Chrome Manifest V3 (`/extension`) |
 
 ---
 
-## Application Architecture
+## Project Structure
 
 ```text
 JobTrack/
@@ -46,21 +64,20 @@ JobTrack/
 │   └── drawer.png
 ├── client/
 │   ├── .env.example
-│   ├── eslint.config.js
 │   ├── index.html
 │   ├── package.json
-│   ├── vite.config.js
 │   ├── public/
-│   │   ├── favicon.svg
-│   │   └── icons.svg
+│   │   └── favicon.svg
 │   └── src/
 │       ├── App.css
 │       ├── App.jsx
 │       ├── index.css
 │       ├── main.jsx
 │       ├── api/
+│       │   ├── http.js
 │       │   └── jobs.js
 │       ├── components/
+│       │   ├── AuthScreen.jsx
 │       │   ├── DeleteModal.jsx
 │       │   ├── Icons.jsx
 │       │   ├── JobBoard.jsx
@@ -68,42 +85,62 @@ JobTrack/
 │       │   ├── JobFilters.jsx
 │       │   ├── JobModal.jsx
 │       │   ├── JobTable.jsx
+│       │   ├── LandingPage.css
+│       │   ├── LandingPage.jsx
 │       │   ├── PipelineInsights.jsx
 │       │   ├── StatusBadge.jsx
 │       │   └── SummaryCards.jsx
 │       ├── constants/
 │       │   └── statuses.js
+│       ├── context/
+│       │   └── AuthContext.jsx
 │       └── utils/
 │           └── format.js
-└── server/
-    ├── .env.example
-    ├── package.json
-    ├── server.js
-    ├── config/
-    │   └── db.js
-    ├── controllers/
-    │   └── jobController.js
-    ├── middleware/
-    │   ├── errorHandler.js
-    │   └── validateObjectId.js
-    ├── models/
-    │   └── Job.js
-    └── routes/
-        └── jobRoutes.js
+├── server/
+│   ├── .env.example
+│   ├── package.json
+│   ├── server.js
+│   ├── config/
+│   │   └── db.js
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   └── jobController.js
+│   ├── middleware/
+│   │   ├── authMiddleware.js
+│   │   ├── errorHandler.js
+│   │   └── validateObjectId.js
+│   ├── models/
+│   │   ├── Job.js
+│   │   └── User.js
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   └── jobRoutes.js
+│   └── utils/
+│       ├── sendEmail.js
+│       └── validatePassword.js
+└── extension/
+    ├── manifest.json
+    ├── auth-bridge.js
+    ├── popup.html
+    ├── popup.js
+    └── icons/
+        ├── icon16.png
+        ├── icon48.png
+        └── icon128.png
 ```
 
 ---
 
-## Setup & Installation
+## Local Setup
 
 ### Prerequisites
 - **Node.js** v18+ (tested on Node `v22.14.0`)
 - **npm**
-- A **MongoDB Atlas** connection string (URI)
+- A **MongoDB Atlas** connection string
 
 ### 1. Clone the repository
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/ShreyaS-1hait/JobTrack.git
 cd JobTrack
 ```
 
@@ -114,14 +151,20 @@ npm install
 cp .env.example .env
 ```
 
-Update `server/.env` with your MongoDB Atlas URI:
+Set these values in `server/.env`:
 ```env
 PORT=5001
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>?retryWrites=true&w=majority
-CLIENT_URL=http://localhost:5173
+MONGODB_URI=your_mongodb_atlas_connection_string
+JWT_SECRET=your_long_random_jwt_secret
+CLIENT_ORIGIN=http://localhost:5173
+GOOGLE_CLIENT_ID=your_google_oauth_client_id
+RESEND_API_KEY=your_resend_api_key
+EMAIL_FROM=JobTrack <onboarding@resend.dev>
 ```
 
-> **Note:** `server/config/db.js` reads `process.env.MONGODB_URI` (and `CLIENT_URL` defaults to `http://localhost:5173` if omitted). `server/package.json` uses ES module syntax throughout (Node 22 auto-detects ESM; adding `"type": "module"` removes Node's `MODULE_TYPELESS_PACKAGE_JSON` warning if desired).
+- `CLIENT_ORIGIN` accepts a comma-separated list of allowed frontend origins (`http://localhost:5173` and `chrome-extension://` origins are always allowed).
+- `GOOGLE_CLIENT_ID` is only needed if you want Google Sign-In enabled.
+- `RESEND_API_KEY` and `EMAIL_FROM` are optional for local development (reset links are logged to the server console when `RESEND_API_KEY` is omitted).
 
 ### 3. Configure the frontend (`/client`)
 ```bash
@@ -130,13 +173,16 @@ npm install
 cp .env.example .env
 ```
 
-`client/.env` contains:
+Set these values in `client/.env`:
 ```env
-VITE_API_URL=http://localhost:5001/api
+VITE_API_BASE_URL=http://localhost:5001
+VITE_GOOGLE_CLIENT_ID=your_google_oauth_client_id
 ```
 
+- `VITE_GOOGLE_CLIENT_ID` is optional locally; the Google Sign-In button renders only when it is configured.
+
 ### 4. Run both servers
-Start the backend and frontend in two separate terminals:
+Start the backend and frontend in separate terminals:
 
 ```bash
 # Terminal 1 — Backend API (http://localhost:5001)
@@ -150,74 +196,39 @@ cd client
 npm run dev
 ```
 
-Additional useful scripts:
-- **Backend:** `npm start` (`node server.js`), `npm run dev` (`nodemon server.js`)
-- **Frontend:** `npm run build` (`vite build`), `npm run lint` (`eslint .`), `npm run preview` (`vite preview`)
+### Useful Scripts
+- **Backend (`/server`):** `npm start` (`node server.js`), `npm run dev` (`nodemon server.js`)
+- **Frontend (`/client`):** `npm run dev`, `npm run build`, `npm run lint`, `npm run preview`
 
 ---
 
-## API Endpoints & Verified `curl` Testing
+## API Overview
 
-Base URL: `http://localhost:5001/api`
+Base URL: `http://localhost:5001/api` (production: `https://jobtrack-c9iq.onrender.com/api`)
 
+### Health
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/api/health` | Returns server status and Mongoose connection `readyState` |
-| `GET` | `/api/jobs` | Lists jobs with optional `?status=`, `?q=`, `?sortBy=appliedDate\|createdAt`, `?order=asc\|desc`, plus global status `counts` |
-| `GET` | `/api/jobs/:id` | Returns a single job by ObjectId (`validateObjectId` middleware) |
-| `POST` | `/api/jobs` | Creates a new job using whitelisted fields (`201 Created`) |
-| `PUT` | `/api/jobs/:id` | Updates whitelisted fields with `{ new: true, runValidators: true }` |
-| `DELETE` | `/api/jobs/:id` | Deletes a job by ObjectId |
+| `GET` | `/api/health` | Server status and MongoDB connection state |
 
-### Sample `curl` Commands
+### Auth
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/api/auth/register` | Create an account with name, email, and strong password |
+| `POST` | `/api/auth/login` | Sign in with email and password |
+| `POST` | `/api/auth/google` | Verify a Google ID token and sign in or create an account |
+| `POST` | `/api/auth/forgot-password` | Request a 30-minute password reset link |
+| `POST` | `/api/auth/reset-password` | Set a new password using a valid reset token |
+| `GET` | `/api/auth/me` | Return the signed-in user (requires Bearer token) |
 
-```bash
-# Health check
-curl http://localhost:5001/api/health
-
-# Fetch all jobs (with optional filter, search, and sort)
-curl http://localhost:5001/api/jobs
-curl "http://localhost:5001/api/jobs?status=Applied&q=frigga&sortBy=appliedDate&order=desc"
-
-# Create a job
-curl -X POST http://localhost:5001/api/jobs \
-  -H "Content-Type: application/json" \
-  -d '{
-    "company": "Frigga Cloud",
-    "jobTitle": "Software Developer Intern",
-    "location": "Bengaluru",
-    "status": "Applied",
-    "appliedDate": "2026-12-16",
-    "jobUrl": "https://www.frigga.cloud/",
-    "description": "Full-stack MERN technical assessment role.",
-    "notes": "Submitted assessment."
-  }'
-
-# Get, update, and delete by ID (replace <ID> with the returned _id)
-curl http://localhost:5001/api/jobs/<ID>
-
-curl -X PUT http://localhost:5001/api/jobs/<ID> \
-  -H "Content-Type: application/json" \
-  -d '{"status": "Interview", "notes": "Interview scheduled"}'
-
-curl -X DELETE http://localhost:5001/api/jobs/<ID>
-
-# Invalid ObjectId & validation error checks
-curl http://localhost:5001/api/jobs/invalid-id
-curl -X POST http://localhost:5001/api/jobs \
-  -H "Content-Type: application/json" \
-  -d '{"company": "", "jobTitle": "", "jobUrl": "not-a-url"}'
-```
-
-### Verified Test Results
-
-| Test Case | Result |
-| --- | --- |
-| `GET /api/health` | `200 OK` — `readyState: 1`, `state: "connected"` |
-| `GET /api/jobs` | `200 OK` — returns `{ jobs, counts }` |
-| `POST` → `GET` → `PUT` → `DELETE /api/jobs` | All succeeded (`201` / `200`) and persisted in MongoDB Atlas |
-| `GET /api/jobs/invalid-id` | `400 Bad Request` — `Invalid job ID format` |
-| `POST /api/jobs` with empty `company`/`jobTitle` and invalid `jobUrl` | `400 Bad Request` — field-level `errors` object |
+### Jobs (all protected with `Authorization: Bearer <token>`)
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/api/jobs` | List the current user's jobs (`?status=`, `?q=`, `?sortBy=appliedDate\|createdAt`, `?order=asc\|desc`) and status `counts` |
+| `GET` | `/api/jobs/:id` | Get one job owned by the current user |
+| `POST` | `/api/jobs` | Create a job (`company`, `jobTitle`, `platform`, `status`, `location`, `appliedDate`, `jobUrl`, `description`, `notes`) |
+| `PUT` | `/api/jobs/:id` | Update a job owned by the current user |
+| `DELETE` | `/api/jobs/:id` | Delete a job owned by the current user |
 
 ---
 
@@ -234,21 +245,7 @@ curl -X POST http://localhost:5001/api/jobs \
 
 ---
 
-## AI Development Experience (CodeZero — `frigga.code0`)
+## Known Notes & Limitations
 
-Used **CodeZero (`frigga.code0`)** alongside manual terminal verification to inspect repository health, trace dependencies, and validate backend guardrails:
-
-1. **Git Tree & Repository Scope Audit:** Used CodeZero's Git Tree to inspect commit history and unstaged changes, which helped catch that Git had initially been initialized in `~` (commit `b563bfb`). Independently removed `~/.git`, added a root `.gitignore`, and re-initialized Git cleanly inside `JobTrack` (commit `0badebe`).
-2. **Code Graph & Import Verification:** Checked CodeZero's Graph view to trace dependencies across `/client` and `/server`. While indexing was still completing (`0 nodes · 0 edges`), independently verified via `grep` that `server/controllers/jobController.js` imports `../models/Job.js` with matching casing for Linux/ESM portability.
-3. **Middleware & Route Audit:** Verified `server/routes/jobRoutes.js` attaches `validateObjectId` to all `:id` routes (`GET`, `PUT`, `DELETE`), and confirmed via `curl` that `/api/jobs/invalid-id` returns HTTP `400`.
-4. **Validation & Error-Handling Verification:** Verified the flow from `Job.js` → `jobController.js` → `errorHandler.js` using malformed `POST /api/jobs` payloads, confirming HTTP `400` with clean field-level messages.
-
-> After relocating `.git` out of `~`, CodeZero's Git Tree displayed a stale `.git` cache error. Running `git status -s && git rev-parse --short HEAD` directly in `JobTrack/` confirmed the repository is properly rooted and healthy at `0badebe`.
-
----
-
-## Known Limitations
-
-- **No authentication or multi-user accounts** — intended as a single-user local tracker for this assessment.
-- **Local development CORS configuration** — defaults to `http://localhost:5173` (configurable via `CLIENT_URL` in `server/.env`).
-- **No automated test suite yet** — backend endpoints and UI flows were manually verified via `curl`, ESLint, Vite production build, and browser testing.
+- Password reset emails use Resend's onboarding sender (`onboarding@resend.dev`) by default, which only delivers to the Resend account owner's email until a custom domain is verified.
+- No automated test suite is included yet; flows are checked with ESLint, Vite production build, `node --check`, and manual testing.
