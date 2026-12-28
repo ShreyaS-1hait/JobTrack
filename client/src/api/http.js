@@ -115,6 +115,24 @@ export function googleLoginRequest(credential) {
   });
 }
 
+export function forgotPasswordRequest(email) {
+  return request('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+    skipAuthRedirect: true,
+    token: '',
+  });
+}
+
+export function resetPasswordRequest(token, password) {
+  return request('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
+    skipAuthRedirect: true,
+    token: '',
+  });
+}
+
 export function fetchMeRequest({ token, signal } = {}) {
   return request('/auth/me', {
     token,

@@ -7,24 +7,21 @@
   <title>JobTrack Quick Add</title>
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #faf9f6;
       --surface: #ffffff;
-      --border: #cbd5e1;
-      --border-subtle: #e2e8f0;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --primary: #4f46e5;
-      --primary-hover: #4338ca;
-      --primary-soft: #eef2ff;
-      --success-bg: #ecfdf5;
-      --success-border: #a7f3d0;
-      --success-text: #065f46;
-      --error-bg: #fef2f2;
-      --error-border: #fecaca;
-      --error-text: #b91c1c;
-      --info-bg: #f1f5f9;
-      --info-border: #cbd5e1;
-      --info-text: #334155;
+      --surface-subtle: #f4f4f5;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --ink: #18181b;
+      --ink-hover: #27272a;
+      --ink-secondary: #52525b;
+      --ink-tertiary: #71717a;
+      --accent: #4f46e5;
+      --emerald: #059669;
+      --danger: #b91c1c;
+      --danger-border: #fecaca;
+      --radius-sm: 6px;
+      --radius-md: 10px;
     }
 
     *,
@@ -34,92 +31,96 @@
     }
 
     body {
-      width: 300px;
+      width: 304px;
       margin: 0;
       padding: 14px;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
-        Helvetica, Arial, sans-serif;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 13px;
       line-height: 1.4;
-      color: var(--text);
+      color: var(--ink);
       background: var(--bg);
+      -webkit-font-smoothing: antialiased;
     }
 
     .hidden {
       display: none !important;
     }
 
+    /* Crisp Hairline Header */
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border-subtle);
+      margin: -14px -14px 14px;
+      padding: 11px 14px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
     }
 
     .brand {
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text);
-    }
-
-    .badge {
-      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
       font-weight: 600;
-      color: var(--primary);
-      background: var(--primary-soft);
-      padding: 2px 7px;
-      border-radius: 999px;
+      letter-spacing: -0.025em;
+      color: var(--ink);
     }
 
-    /* Auth View */
+    .brand-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    /* Auth Mode Tabs */
     .auth-tabs {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      padding: 2.5px;
-      margin-bottom: 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border-subtle);
-      background: #eef2f6;
+      padding: 2px;
+      margin-bottom: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
       gap: 2px;
     }
 
     .auth-tab {
       border: none;
-      border-radius: 6px;
+      border-radius: 4px;
       padding: 6px 8px;
       background: transparent;
-      color: var(--text-muted);
+      color: var(--ink-secondary);
       font-family: inherit;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      transition: background-color 0.14s ease, color 0.14s ease;
     }
 
     .auth-tab:hover:not(.is-active):not(:disabled) {
-      color: var(--text);
+      color: var(--ink);
     }
 
     .auth-tab.is-active {
       background: var(--surface);
-      color: var(--primary);
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+      color: var(--ink);
+      font-weight: 600;
     }
 
-    /* Logged-in Bar */
+    /* Logged-in Container */
     .user-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 7px 9px;
-      margin-bottom: 11px;
-      border-radius: 7px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      border-radius: var(--radius-md);
       background: var(--surface);
-      border: 1px solid var(--border-subtle);
+      border: 1px solid var(--border);
     }
 
     .user-info {
@@ -132,7 +133,7 @@
     .user-name {
       font-size: 11.5px;
       font-weight: 600;
-      color: var(--text);
+      color: var(--ink);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -140,7 +141,7 @@
 
     .user-email {
       font-size: 10.5px;
-      color: var(--text-muted);
+      color: var(--ink-tertiary);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -151,19 +152,19 @@
       padding: 4px 8px;
       font-family: inherit;
       font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      background: transparent;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: var(--radius-sm);
       cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
 
     .logout-btn:hover {
-      color: var(--error-text);
-      background: var(--error-bg);
-      border-color: var(--error-border);
+      color: var(--ink);
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
     }
 
     /* Loading View */
@@ -171,9 +172,10 @@
       padding: 20px 8px;
       text-align: center;
       font-size: 12px;
-      color: var(--text-muted);
+      color: var(--ink-tertiary);
     }
 
+    /* Forms & Fields */
     form {
       display: flex;
       flex-direction: column;
@@ -187,13 +189,13 @@
     }
 
     label {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
     }
 
     .req {
-      color: #dc2626;
+      color: var(--danger);
     }
 
     input,
@@ -202,58 +204,153 @@
       padding: 7px 9px;
       font-family: inherit;
       font-size: 12.5px;
-      color: var(--text);
+      color: var(--ink);
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 7px;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      border-radius: var(--radius-sm);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 28px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      background-size: 13px 13px;
+      cursor: pointer;
+    }
+
+    input::placeholder {
+      color: var(--ink-tertiary);
+    }
+
+    input:hover:not(:disabled),
+    select:hover:not(:disabled) {
+      border-color: var(--border-strong);
     }
 
     input:focus,
     select:focus {
       outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 2.5px var(--primary-soft);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.14);
     }
 
     input:disabled,
     select:disabled {
-      opacity: 0.65;
-      background: #f1f5f9;
+      opacity: 0.6;
+      background: var(--surface-subtle);
     }
 
+    /* Primary Solid Ink Button */
     button[type='submit'] {
       width: 100%;
       margin-top: 2px;
       padding: 8px 12px;
       font-family: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      color: #ffffff;
-      background: var(--primary);
-      border: none;
-      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--bg);
+      background: var(--ink);
+      border: 1px solid var(--ink);
+      border-radius: var(--radius-sm);
       cursor: pointer;
-      transition: background-color 0.15s ease, opacity 0.15s ease;
+      transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
     }
 
     button[type='submit']:hover:not(:disabled) {
-      background: var(--primary-hover);
+      background: var(--ink-hover);
+      border-color: var(--ink-hover);
+    }
+
+    button[type='submit']:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     button[type='submit']:disabled {
-      opacity: 0.65;
+      opacity: 0.6;
       cursor: wait;
     }
 
+    /* Divider & Google Button */
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0;
+      color: var(--ink-tertiary);
+      font-size: 10.5px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .google-btn {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .google-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .google-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .google-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .auth-hint {
+      margin: 8px 0 0;
+      text-align: center;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--ink-tertiary);
+    }
+
+    /* Hairline Status / Error Banners */
     .status-banner {
       display: none;
       margin-top: 10px;
       padding: 8px 10px;
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 1.4;
-      border-radius: 7px;
-      border: 1px solid transparent;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 2.5px solid var(--ink-tertiary);
+      border-radius: var(--radius-sm);
+      color: var(--ink-secondary);
       word-break: break-word;
     }
 
@@ -262,28 +359,31 @@
     }
 
     .status-banner.is-success {
-      color: var(--success-text);
-      background: var(--success-bg);
-      border-color: var(--success-border);
+      color: var(--emerald);
+      border-color: var(--border);
+      border-left-color: var(--emerald);
     }
 
     .status-banner.is-error {
-      color: var(--error-text);
-      background: var(--error-bg);
-      border-color: var(--error-border);
+      color: var(--danger);
+      border-color: var(--danger-border);
+      border-left-color: var(--danger);
     }
 
     .status-banner.is-info {
-      color: var(--info-text);
-      background: var(--info-bg);
-      border-color: var(--info-border);
+      color: var(--ink-secondary);
+      border-color: var(--border);
+      border-left-color: var(--accent);
     }
   </style>
 </head>
 
 <body>
   <div class="header">
-    <span class="brand">JobTrack Quick Add</span>
+    <span class="brand">
+      <img src="icons/icon48.png" alt="" class="brand-icon" />
+      <span>JobTrack Quick Add</span>
+    </span>
   </div>
 
   <div id="loading-section" class="loading-view hidden" aria-live="polite">
@@ -319,6 +419,22 @@
 
       <button id="auth-submit" type="submit">Sign In</button>
     </form>
+
+    <div class="auth-divider" role="separator" aria-label="or">
+      <span>or</span>
+    </div>
+
+    <button id="google-login-btn" type="button" class="google-btn">
+      <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+      </svg>
+      <span>Continue with Google</span>
+    </button>
+
+    <p class="auth-hint">Sign in on the web tab, then reopen this popup.</p>
 
     <div id="auth-status" class="status-banner" role="alert" aria-live="polite"></div>
   </section>

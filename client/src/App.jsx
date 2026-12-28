@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { createJob, deleteJob, fetchJobs, updateJob } from './api/jobs.js';
 import { EMPTY_COUNTS } from './constants/statuses.js';
 import AuthScreen from './components/AuthScreen.jsx';
+import LandingPage from './components/LandingPage.jsx';
 import SummaryCards from './components/SummaryCards.jsx';
 import PipelineInsights from './components/PipelineInsights.jsx';
 import JobFilters from './components/JobFilters.jsx';
@@ -11,7 +12,7 @@ import JobBoard from './components/JobBoard.jsx';
 import JobDrawer from './components/JobDrawer.jsx';
 import JobModal from './components/JobModal.jsx';
 import DeleteModal from './components/DeleteModal.jsx';
-import { IconAlert, IconBriefcase, IconClose, IconPlus } from './components/Icons.jsx';
+import { IconAlert, IconClose, IconPlus } from './components/Icons.jsx';
 import './App.css';
 
 function JobTrackWorkspace({ user, onLogout }) {
@@ -253,7 +254,7 @@ function JobTrackWorkspace({ user, onLogout }) {
         <div className="header-inner">
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">
-              <IconBriefcase className="icon-md" />
+              <img src="/favicon.svg" alt="" className="brand-logo" />
             </div>
             <div>
               <h1 className="brand-title">JobTrack</h1>
@@ -417,15 +418,60 @@ function JobTrackWorkspace({ user, onLogout }) {
   );
 }
 
+function getInitialResetToken() {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('resetToken') || '';
+  }
+  return '';
+}
+
+function getInitialAuthView() {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('resetToken')) {
+      return 'reset';
+    }
+    if (params.get('from') === 'extension') {
+      return 'login';
+    }
+  }
+  return 'landing';
+}
+
 function AppContent() {
   const { user, token, loading, logout } = useAuth();
+  const [authView, setAuthView] = useState(getInitialAuthView);
+  const [resetToken, setResetToken] = useState(getInitialResetToken);
+
+  const handleClearResetToken = useCallback(() => {
+    setResetToken('');
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('resetToken')) {
+        params.delete('resetToken');
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    }
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    setAuthView('landing');
+    setResetToken('');
+    if (typeof window !== 'undefined' && (window.location.search || window.location.hash)) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    logout();
+  }, [logout]);
 
   if (loading) {
     return (
       <div className="auth-page" aria-live="polite" aria-busy="true">
         <div className="auth-loading">
           <div className="brand-mark" aria-hidden="true">
-            <IconBriefcase className="icon-md" />
+            <img src="/favicon.svg" alt="" className="brand-logo" />
           </div>
           <p>Checking session...</p>
         </div>
@@ -433,11 +479,38 @@ function AppContent() {
     );
   }
 
-  if (!user || !token) {
-    return <AuthScreen />;
+  if (authView === 'reset') {
+    return (
+      <AuthScreen
+        key="reset"
+        initialMode="reset"
+        resetToken={resetToken}
+        onClearResetToken={handleClearResetToken}
+        onBackToHome={() => setAuthView('landing')}
+      />
+    );
   }
 
-  return <JobTrackWorkspace key={user.id} user={user} onLogout={logout} />;
+  if (!user || !token) {
+    if (authView === 'login' || authView === 'register') {
+      return (
+        <AuthScreen
+          key={authView}
+          initialMode={authView}
+          onBackToHome={() => setAuthView('landing')}
+        />
+      );
+    }
+
+    return (
+      <LandingPage
+        onLogin={() => setAuthView('login')}
+        onGetStarted={() => setAuthView('register')}
+      />
+    );
+  }
+
+  return <JobTrackWorkspace key={user.id} user={user} onLogout={handleLogout} />;
 }
 
 export default function App() {

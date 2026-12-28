@@ -1,4 +1,5 @@
 const API_BASE_URL = 'https://jobtrack-c9iq.onrender.com';
+const WEB_APP_URL = 'https://jobtrack-seven-xi.vercel.app/?from=extension';
 const API_BASE = `${API_BASE_URL}/api`;
 const API_JOBS_ENDPOINT = `${API_BASE}/jobs`;
 const API_LOGIN_ENDPOINT = `${API_BASE}/auth/login`;
@@ -875,6 +876,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const authEmailInput = document.getElementById('auth-email');
   const authPasswordInput = document.getElementById('auth-password');
   const authSubmitBtn = document.getElementById('auth-submit');
+  const googleLoginBtn = document.getElementById('google-login-btn');
   const authStatusEl = document.getElementById('auth-status');
 
   const userNameEl = document.getElementById('user-name');
@@ -974,6 +976,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Tab switch handlers
   tabLogin.addEventListener('click', () => setAuthMode('login'));
   tabRegister.addEventListener('click', () => setAuthMode('register'));
+
+  // Open web app for Google Sign-In (synced back via auth-bridge.js)
+  if (googleLoginBtn) {
+    googleLoginBtn.addEventListener('click', () => {
+      if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
+        chrome.tabs.create({ url: WEB_APP_URL });
+      } else {
+        window.open(WEB_APP_URL, '_blank', 'noopener,noreferrer');
+      }
+    });
+  }
 
   // Logout handler
   logoutBtn.addEventListener('click', async () => {

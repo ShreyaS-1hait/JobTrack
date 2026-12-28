@@ -38,6 +38,12 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignore storage quota errors
     }
+    if (typeof window !== 'undefined') {
+      window.postMessage(
+        { type: 'JOBTRACK_AUTH_SYNC', token: nextToken, user: nextUser },
+        window.location.origin
+      );
+    }
   }, []);
 
   const logout = useCallback(() => {
@@ -48,6 +54,9 @@ export function AuthProvider({ children }) {
       localStorage.removeItem(USER_STORAGE_KEY);
     } catch {
       // Ignore storage access errors
+    }
+    if (typeof window !== 'undefined') {
+      window.postMessage({ type: 'JOBTRACK_AUTH_LOGOUT' }, window.location.origin);
     }
   }, []);
 
